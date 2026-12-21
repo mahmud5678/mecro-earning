@@ -343,8 +343,8 @@ func _input(event: InputEvent) -> void:
 
 func _update_joystick(pos: Vector2) -> void:
     var delta := pos - (joy_origin if joy_touch >= 0 else joy_base.global_position + joy_base.size * 0.5)
-    joy_vector = delta.limit_length(55.0) / 55.0
-    joy_knob.position = Vector2(46, 46) + joy_vector * 48.0
+    joy_vector = Vector2(delta.x, -delta.y).limit_length(55.0) / 55.0
+    joy_knob.position = Vector2(46, 46) + delta.limit_length(55.0) / 55.0 * 48.0
 
 func _jump() -> void:
     if player.is_on_floor():
