@@ -1,0 +1,30 @@
+name: Build MECRO Wild Valley Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'games/wild-valley-android/**'
+      - '.github/workflows/build-wild-valley-android.yml'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build debug APK
+        working-directory: games/wild-valley-android
+        run: |
+          mkdir -p build
+          godot --headless --path . --editor --quit
+          godot --headless --path . --export-debug "Android" build/mecro-wild-valley-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wild-valley-debug-apk
+          path: games/wild-valley-android/build/mecro-wild-valley-debug.apk
+          if-no-files-found: error
+          retention-days: 14
