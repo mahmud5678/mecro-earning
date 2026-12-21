@@ -28,9 +28,13 @@ var vehicle_speed := 0.0
 var vehicle_label: Label
 var world_environment: WorldEnvironment
 var game_environment: Environment
-var pickup_count := 0
-var pickup_label: Label
-var objective_label: Label
+var mission_label: Label
+var talk_label: Label
+var npcs: Array[Node3D] = []
+var mission_active := false
+var mission_index := -1
+var mission_target := Vector3.ZERO
+var mission_completed := 0
 var weather_rain := false
 var weather_time := 0.0
 
@@ -123,7 +127,7 @@ func _build_world() -> void:
     _add_airport()
     _add_harbor()
     _add_showcase_vehicles()
-    _add_collectibles()
+    _add_npcs()
     _add_landmark_signs()
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
@@ -303,18 +307,20 @@ func _build_ui() -> void:
     drive_btn.pressed.connect(_toggle_driving)
     var weather_btn := _make_button("WEATHER", Vector2(-252, -270))
     weather_btn.pressed.connect(_toggle_weather)
-    pickup_label = Label.new()
-    pickup_label.text = "VALLEY TOKENS: 0 / 20"
-    pickup_label.position = Vector2(20, 76)
-    pickup_label.add_theme_font_size_override("font_size", 16)
-    pickup_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
-    touch_ui.add_child(pickup_label)
-    objective_label = Label.new()
-    objective_label.text = "MISSION 1: Explore Wild Valley and find 20 tokens"
-    objective_label.position = Vector2(20, 104)
-    objective_label.add_theme_font_size_override("font_size", 14)
-    objective_label.add_theme_color_override("font_color", Color.WHITE)
-    touch_ui.add_child(objective_label)
+    var talk_btn := _make_button("TALK", Vector2(-252, -184))
+    talk_btn.pressed.connect(_talk_to_nearest_npc)
+    mission_label = Label.new()
+    mission_label.text = "MISSION: Find a person in a town and talk to them"
+    mission_label.position = Vector2(20, 76)
+    mission_label.add_theme_font_size_override("font_size", 15)
+    mission_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+    touch_ui.add_child(mission_label)
+    talk_label = Label.new()
+    talk_label.text = "Explore the valley to find people"
+    talk_label.position = Vector2(20, 104)
+    talk_label.add_theme_font_size_override("font_size", 14)
+    talk_label.add_theme_color_override("font_color", Color.WHITE)
+    touch_ui.add_child(talk_label)
     vehicle_label = Label.new()
     vehicle_label.text = "Walk near the red car and tap DRIVE"
     vehicle_label.position = Vector2(20, 48)
@@ -408,48 +414,92 @@ func _toggle_weather() -> void:
         game_environment.fog_light_color = Color(0.62, 0.72, 0.68)
         vehicle_label.text = "WEATHER: CLEAR"
 
-func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
-    if body != player or not is_instance_valid(pickup):
-        return
-    pickup_count += 1
-    pickup.queue_free()
-    pickup_label.text = "VALLEY TOKENS: %d / 20" % mini(pickup_count, 20)
-    if pickup_count >= 20:
-        objective_label.text = "MISSION COMPLETE: Valley Explorer • Keep exploring!"
-    else:
-        objective_label.text = "MISSION 1: Collect %d more valley tokens" % (20 - pickup_count)
+func _add_npcs() -> void:
+    _create_npc(Vector3(0, 0, 34), "Guide")
+    _create_npc(Vector3(-260, 0, -175), "Farmer")
+    _create_npc(Vector3(340, 0, 295), "Fisher")
+    _create_npc(Vector3(520, 0, -625), "Pilot")
+    _create_npc(Vector3(-850, 0, 640), "Harbor Master")
 
-func _add_collectibles() -> void:
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 66221
-    var token_mat := StandardMaterial3D.new()
-    token_mat.albedo_color = Color(1.0, 0.68, 0.12)
-    token_mat.metallic = 0.72
-    token_mat.roughness = 0.24
-    token_mat.emission_enabled = true
-    token_mat.emission = Color(0.8, 0.32, 0.03)
-    for i in 42:
-        var x := rng.randf_range(-1050.0, 1050.0)
-        var z := rng.randf_range(-1050.0, 1050.0)
-        if Vector2(x, z).length() < 28.0:
-            x += 90.0
-        var pickup := Area3D.new()
-        pickup.name = "ValleyToken_%02d" % i
-        pickup.position = Vector3(x, 1.1, z)
-        var shape_node := CollisionShape3D.new()
-        var sphere_shape := SphereShape3D.new()
-        sphere_shape.radius = 2.0
-        shape_node.shape = sphere_shape
-        pickup.add_child(shape_node)
-        var token := MeshInstance3D.new()
-        var token_mesh := SphereMesh.new()
-        token_mesh.radius = 0.62
-        token_mesh.height = 1.24
-        token.mesh = token_mesh
-        token.material_override = token_mat
-        pickup.add_child(token)
-        add_child(pickup)
-        pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+func _create_npc(pos: Vector3, role: String) -> void:
+    var npc := Node3D.new()
+    npc.name = role.replace(" ", "") + "NPC"
+    npc.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
+    add_child(npc)
+    var shirt := MeshInstance3D.new()
+    var torso_mesh := CapsuleMesh.new()
+    torso_mesh.radius = 0.42
+    torso_mesh.height = 1.15
+    shirt.mesh = torso_mesh
+    shirt.material_override = _make_mat(Color(0.18, 0.38, 0.68))
+    shirt.position.y = 1.1
+    npc.add_child(shirt)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.27
+    head.mesh = head_mesh
+    head.material_override = _make_mat(Color(0.72, 0.53, 0.39))
+    head.position.y = 1.95
+    npc.add_child(head)
+    var marker := Label3D.new()
+    marker.text = role + "  •  TALK"
+    marker.font_size = 28
+    marker.position.y = 2.65
+    marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    marker.modulate = Color(1.0, 0.92, 0.55)
+    npc.add_child(marker)
+    npcs.append(npc)
+
+func _talk_to_nearest_npc() -> void:
+    if driving:
+        talk_label.text = "Exit the car before talking"
+        return
+    var npc := _nearest_npc()
+    if npc == null:
+        talk_label.text = "No one nearby. Find an NPC in a town."
+        return
+    if mission_active:
+        talk_label.text = "Finish your current mission first."
+        return
+    mission_index = (mission_completed % 4)
+    mission_active = true
+    match mission_index:
+        0:
+            mission_target = Vector3(-260, 0, -210)
+            mission_label.text = "MISSION: Visit Greenfield Village"
+            talk_label.text = "Guide: Go to Greenfield Village and report back."
+        1:
+            mission_target = Vector3(340, 0, 260)
+            mission_label.text = "MISSION: Reach River Town"
+            talk_label.text = "Farmer: Take the road and reach River Town."
+        2:
+            mission_target = Vector3(520, 0, -720)
+            mission_label.text = "MISSION: Visit Wild Valley Airport"
+            talk_label.text = "Pilot: Visit the airport runway."
+        _:
+            mission_target = Vector3(-850, 0, 760)
+            mission_label.text = "MISSION: Reach South Harbor"
+            talk_label.text = "Harbor Master: Head to South Harbor."
+    talk_label.text += "  Mission started!"
+
+func _nearest_npc() -> Node3D:
+    var nearest: Node3D = null
+    var nearest_distance := 14.0
+    for npc in npcs:
+        var d := player.global_position.distance_to(npc.global_position)
+        if d < nearest_distance:
+            nearest_distance = d
+            nearest = npc
+    return nearest
+
+func _check_mission_progress() -> void:
+    if not mission_active or driving:
+        return
+    if player.global_position.distance_to(mission_target) < 28.0:
+        mission_active = false
+        mission_completed += 1
+        mission_label.text = "MISSION COMPLETE! Completed: %d" % mission_completed
+        talk_label.text = "Return to an NPC to receive your next mission."
 
 func _add_landmark_signs() -> void:
     _add_sign(Vector3(-260, 0, -155), "GREENFIELD VILLAGE")
@@ -511,6 +561,7 @@ func _process(delta: float) -> void:
     sky_mat.sky_horizon_color = Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
     if hint:
         hint.text = "DAY" if daylight > 0.5 else "NIGHT"
+    _check_mission_progress()
 
 func _physics_process(delta: float) -> void:
     var keyboard := Vector2(
