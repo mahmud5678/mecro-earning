@@ -415,7 +415,7 @@ func _toggle_weather() -> void:
         vehicle_label.text = "WEATHER: CLEAR"
 
 func _add_npcs() -> void:
-    _create_npc(Vector3(0, 0, 34), "Guide")
+    _create_npc(Vector3(0, 0, 18), "Guide")
     _create_npc(Vector3(-260, 0, -175), "Farmer")
     _create_npc(Vector3(340, 0, 295), "Fisher")
     _create_npc(Vector3(520, 0, -625), "Pilot")
