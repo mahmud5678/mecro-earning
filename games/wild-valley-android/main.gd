@@ -1,5 +1,78 @@
 extends Node3D
 
+class WorldMapView extends Control:
+    var player_position: Vector3 = Vector3.ZERO
+    const MAP_SIZE := 2600.0
+
+    func _map_point(world_x: float, world_z: float, center: Vector2, map_scale: float) -> Vector2:
+        return center + Vector2(world_x, -world_z) * map_scale
+
+    func _draw() -> void:
+        var side := minf(size.x - 28.0, size.y - 28.0)
+        var map_scale := side / MAP_SIZE
+        var center := size * 0.5
+        var map_rect := Rect2(center - Vector2(MAP_SIZE, MAP_SIZE) * map_scale * 0.5, Vector2(MAP_SIZE, MAP_SIZE) * map_scale)
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.055, 0.09, 0.085, 1.0))
+        draw_rect(map_rect, Color(0.20, 0.30, 0.19, 1.0))
+        draw_rect(map_rect, Color(0.62, 0.72, 0.56, 1.0), false, 2.0)
+
+        # Mountain belt around the valley
+        for i in 44:
+            var angle := TAU * float(i) / 44.0
+            var radius := 850.0 + float(i % 3) * 42.0
+            var mountain_pos := _map_point(cos(angle) * radius, sin(angle) * radius, center, map_scale)
+            draw_circle(mountain_pos, maxf(3.0, 22.0 * map_scale), Color(0.39, 0.43, 0.39, 1.0))
+
+        # River
+        var previous := _map_point(sin(-850.0 * 0.004) * 72.0, -850.0, center, map_scale)
+        for i in 1:101:
+            var z := -850.0 + float(i) * 17.0
+            var x := sin(z * 0.004) * 72.0
+            var current := _map_point(x, z, center, map_scale)
+            draw_line(previous, current, Color(0.12, 0.57, 0.78, 1.0), maxf(2.0, 12.0 * map_scale), true)
+            previous = current
+
+        # Main roads and town connections
+        var road_color := Color(0.83, 0.78, 0.59, 1.0)
+        var road_pairs := [
+            [Vector2(-900, 0), Vector2(900, 0)],
+            [Vector2(-260, -210), Vector2(340, 260)],
+            [Vector2(340, 260), Vector2(760, 430)],
+            [Vector2(520, -440), Vector2(500, -680)],
+            [Vector2(-570, 470), Vector2(-820, -500)]
+        ]
+        for pair in road_pairs:
+            draw_line(_map_point(pair[0].x, pair[0].y, center, map_scale), _map_point(pair[1].x, pair[1].y, center, map_scale), road_color, maxf(2.0, 8.0 * map_scale), true)
+
+        # Locations
+        var locations := [
+            {"pos": Vector2(-260, -210), "name": "GREENFIELD VILLAGE"},
+            {"pos": Vector2(340, 260), "name": "RIVER TOWN"},
+            {"pos": Vector2(520, -680), "name": "AIRPORT"},
+            {"pos": Vector2(-850, 760), "name": "SOUTH HARBOR"},
+            {"pos": Vector2(760, 430), "name": "EAST SETTLEMENT"},
+            {"pos": Vector2(-820, -500), "name": "HIGHLAND"}
+        ]
+        for place in locations:
+            var p: Vector2 = place["pos"]
+            var marker := _map_point(p.x, p.y, center, map_scale)
+            draw_circle(marker, 6.0, Color(1.0, 0.78, 0.22, 1.0))
+            draw_string(ThemeDB.fallback_font, marker + Vector2(8, -5), place["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.96, 0.78, 1.0))
+
+        # Airport runway and harbor water
+        var runway_a := _map_point(285, -720, center, map_scale)
+        var runway_b := _map_point(755, -720, center, map_scale)
+        draw_line(runway_a, runway_b, Color(0.76, 0.79, 0.78, 1.0), maxf(3.0, 22.0 * map_scale), true)
+        var harbor := _map_point(-850, 760, center, map_scale)
+        draw_circle(harbor, maxf(5.0, 48.0 * map_scale), Color(0.08, 0.37, 0.52, 1.0))
+
+        # Player marker
+        var player_dot := _map_point(player_position.x, player_position.z, center, map_scale)
+        draw_circle(player_dot, 10.0, Color(1.0, 1.0, 1.0, 1.0))
+        draw_circle(player_dot, 6.0, Color(0.95, 0.18, 0.13, 1.0))
+        draw_string(ThemeDB.fallback_font, player_dot + Vector2(12, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
 const WORLD_SIZE := 2600.0
 const TREE_COUNT := 760
 var player: CharacterBody3D
@@ -37,6 +110,8 @@ var mission_target := Vector3.ZERO
 var mission_completed := 0
 var weather_rain := false
 var weather_time := 0.0
+var map_overlay: Control
+var map_view: WorldMapView
 
 func _ready() -> void:
     _build_environment()
@@ -334,6 +409,64 @@ func _build_ui() -> void:
     hint.add_theme_color_override("font_color", Color.WHITE)
     touch_ui.add_child(hint)
 
+    var map_btn := _make_button("MAP", Vector2(-252, -92))
+    map_btn.pressed.connect(_toggle_map)
+    _build_map_overlay(layer)
+
+func _build_map_overlay(layer: CanvasLayer) -> void:
+    map_overlay = Control.new()
+    map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_overlay.visible = false
+    map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    layer.add_child(map_overlay)
+
+    var backdrop := ColorRect.new()
+    backdrop.color = Color(0.015, 0.025, 0.025, 0.96)
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_overlay.add_child(backdrop)
+
+    var title := Label.new()
+    title.text = "WILD VALLEY  •  FULL WORLD MAP"
+    title.position = Vector2(22, 12)
+    title.add_theme_font_size_override("font_size", 20)
+    title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.56))
+    map_overlay.add_child(title)
+
+    var close_btn := Button.new()
+    close_btn.text = "CLOSE  X"
+    close_btn.size = Vector2(112, 48)
+    close_btn.position = Vector2(-130, 8)
+    close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    close_btn.pressed.connect(_toggle_map)
+    map_overlay.add_child(close_btn)
+
+    map_view = WorldMapView.new()
+    map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_view.offset_left = 14
+    map_view.offset_top = 66
+    map_view.offset_right = -14
+    map_view.offset_bottom = -58
+    map_overlay.add_child(map_view)
+
+    var legend := Label.new()
+    legend.text = "RED = YOU     GOLD = TOWNS     BLUE = RIVER / HARBOR     GREY = MOUNTAINS"
+    legend.position = Vector2(18, -48)
+    legend.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    legend.add_theme_font_size_override("font_size", 12)
+    legend.add_theme_color_override("font_color", Color(0.88, 0.93, 0.86))
+    map_overlay.add_child(legend)
+
+func _toggle_map() -> void:
+    if map_overlay == null:
+        return
+    map_overlay.visible = not map_overlay.visible
+    joy_vector = Vector2.ZERO
+    joy_touch = -1
+    look_touch = -1
+    if map_overlay.visible:
+        map_view.player_position = player.global_position
+        map_view.queue_redraw()
+
 func _make_button(text_value: String, offset: Vector2) -> Button:
     var b := Button.new()
     b.text = text_value
@@ -362,6 +495,8 @@ func _button_style(color: Color) -> StyleBoxFlat:
     return st
 
 func _input(event: InputEvent) -> void:
+    if map_overlay != null and map_overlay.visible:
+        return
     var view_size := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
         if event.pressed:
@@ -562,6 +697,9 @@ func _process(delta: float) -> void:
     if hint:
         hint.text = "DAY" if daylight > 0.5 else "NIGHT"
     _check_mission_progress()
+    if map_view != null and map_overlay.visible:
+        map_view.player_position = player.global_position
+        map_view.queue_redraw()
 
 func _physics_process(delta: float) -> void:
     var keyboard := Vector2(
