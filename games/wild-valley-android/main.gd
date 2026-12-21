@@ -1,7 +1,7 @@
 extends Node3D
 
-const WORLD_SIZE := 1800.0
-const TREE_COUNT := 520
+const WORLD_SIZE := 2400.0
+const TREE_COUNT := 680
 var player: CharacterBody3D
 var pivot: Node3D
 var camera: Camera3D
@@ -104,6 +104,12 @@ func _build_world() -> void:
     _add_settlement(Vector3(340, 0, 260), 34, 0.85, rng)
     _add_settlement(Vector3(520, 0, -440), 18, 0.75, rng)
     _add_settlement(Vector3(-570, 0, 470), 16, 0.7, rng)
+    _add_settlement(Vector3(760, 0, 430), 24, 0.82, rng)
+    _add_settlement(Vector3(-820, 0, -500), 22, 0.78, rng)
+    _add_roads()
+    _add_airport()
+    _add_harbor()
+    _add_showcase_vehicles()
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
@@ -391,3 +397,197 @@ func _physics_process(delta: float) -> void:
     player.move_and_slide()
     player.position.x = clamp(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clamp(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+
+
+func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Color) -> void:
+    var mid := (start + finish) * 0.5
+    var length := Vector2(finish.x - start.x, finish.z - start.z).length()
+    var road := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(width, 0.22, length)
+    road.mesh = mesh
+    road.material_override = _make_mat(color, 0.98)
+    road.position = Vector3(mid.x, _ground_height(mid.x, mid.z) + 0.08, mid.z)
+    road.rotation.y = atan2(finish.x - start.x, finish.z - start.z)
+    add_child(road)
+    var stripe := MeshInstance3D.new()
+    var stripe_mesh := BoxMesh.new()
+    stripe_mesh.size = Vector3(0.32, 0.025, maxf(2.0, length - 8.0))
+    stripe.mesh = stripe_mesh
+    stripe.material_override = _make_mat(Color(0.88, 0.82, 0.57))
+    stripe.position = road.position + Vector3(0, 0.13, 0)
+    stripe.rotation.y = road.rotation.y
+    add_child(stripe)
+
+func _add_roads() -> void:
+    var asphalt := Color(0.105, 0.12, 0.115)
+    _add_road_segment(Vector3(-900, 0, 0), Vector3(900, 0, 0), 15.0, asphalt)
+    _add_road_segment(Vector3(-260, 0, -210), Vector3(340, 0, 260), 11.0, asphalt)
+    _add_road_segment(Vector3(340, 0, 260), Vector3(760, 0, 430), 10.0, asphalt)
+    _add_road_segment(Vector3(520, 0, -440), Vector3(500, 0, -680), 10.0, asphalt)
+    _add_road_segment(Vector3(-570, 0, 470), Vector3(-820, 0, -500), 9.0, asphalt)
+
+func _add_airport() -> void:
+    var runway := MeshInstance3D.new()
+    var runway_mesh := BoxMesh.new()
+    runway_mesh.size = Vector3(470, 0.5, 58)
+    runway.mesh = runway_mesh
+    runway.material_override = _make_mat(Color(0.12, 0.13, 0.13))
+    runway.position = Vector3(520, _ground_height(520, -720) + 0.25, -720)
+    add_child(runway)
+    for x_offset in [-220.0, 220.0]:
+        var threshold := MeshInstance3D.new()
+        var mark := BoxMesh.new()
+        mark.size = Vector3(3, 0.04, 22)
+        threshold.mesh = mark
+        threshold.material_override = _make_mat(Color(0.92, 0.92, 0.86))
+        threshold.position = runway.position + Vector3(x_offset, 0.28, 0)
+        add_child(threshold)
+    for i in 19:
+        var dash := MeshInstance3D.new()
+        var dm := BoxMesh.new()
+        dm.size = Vector3(2.0, 0.04, 13.0)
+        dash.mesh = dm
+        dash.material_override = _make_mat(Color(0.95, 0.94, 0.82))
+        dash.position = runway.position + Vector3(-175.0 + i * 19.0, 0.28, 0)
+        add_child(dash)
+    var terminal := MeshInstance3D.new()
+    var terminal_mesh := BoxMesh.new()
+    terminal_mesh.size = Vector3(92, 12, 28)
+    terminal.mesh = terminal_mesh
+    terminal.material_override = _make_mat(Color(0.48, 0.54, 0.55), 0.55)
+    terminal.position = Vector3(520, runway.position.y + 6.0, -665)
+    add_child(terminal)
+    var glass := MeshInstance3D.new()
+    var glass_mesh := BoxMesh.new()
+    glass_mesh.size = Vector3(72, 5, 0.35)
+    glass.mesh = glass_mesh
+    glass.material_override = _make_mat(Color(0.10, 0.34, 0.43, 0.78), 0.2)
+    glass.position = terminal.position + Vector3(0, 0.5, 14.2)
+    add_child(glass)
+    _add_airplane(Vector3(420, runway.position.y + 2.2, -720))
+
+func _add_airplane(pos: Vector3) -> void:
+    var plane_root := Node3D.new()
+    plane_root.position = pos
+    add_child(plane_root)
+    var white := _make_mat(Color(0.83, 0.86, 0.85), 0.42)
+    var dark := _make_mat(Color(0.12, 0.25, 0.34), 0.3)
+    var fuselage := MeshInstance3D.new()
+    var fm := CylinderMesh.new()
+    fm.top_radius = 1.35
+    fm.bottom_radius = 1.35
+    fm.height = 23.0
+    fuselage.mesh = fm
+    fuselage.material_override = white
+    fuselage.rotation.z = PI * 0.5
+    plane_root.add_child(fuselage)
+    var wing := MeshInstance3D.new()
+    var wm := BoxMesh.new()
+    wm.size = Vector3(3.0, 0.28, 31.0)
+    wing.mesh = wm
+    wing.material_override = white
+    wing.position = Vector3(0, -0.2, 0)
+    plane_root.add_child(wing)
+    var tail := MeshInstance3D.new()
+    var tm := BoxMesh.new()
+    tm.size = Vector3(2.0, 0.22, 10.0)
+    tail.mesh = tm
+    tail.material_override = white
+    tail.position = Vector3(9.5, 0.4, 0)
+    plane_root.add_child(tail)
+    var fin := MeshInstance3D.new()
+    var finm := BoxMesh.new()
+    finm.size = Vector3(5.0, 4.0, 0.35)
+    fin.mesh = finm
+    fin.material_override = dark
+    fin.position = Vector3(9.5, 2.0, 0)
+    plane_root.add_child(fin)
+
+func _add_harbor() -> void:
+    var water := MeshInstance3D.new()
+    var wm := BoxMesh.new()
+    wm.size = Vector3(300, 0.5, 180)
+    water.mesh = wm
+    water.material_override = _make_mat(Color(0.035, 0.25, 0.36, 0.92), 0.18)
+    water.position = Vector3(-850, -0.2, 760)
+    add_child(water)
+    var dock := MeshInstance3D.new()
+    var dm := BoxMesh.new()
+    dm.size = Vector3(105, 1.2, 13)
+    dock.mesh = dm
+    dock.material_override = _make_mat(Color(0.30, 0.22, 0.14))
+    dock.position = Vector3(-850, 0.7, 665)
+    add_child(dock)
+    var boat := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = Vector3(34, 4.5, 9)
+    boat.mesh = bm
+    boat.material_override = _make_mat(Color(0.82, 0.84, 0.80), 0.38)
+    boat.position = Vector3(-850, 1.7, 750)
+    add_child(boat)
+    var cabin := MeshInstance3D.new()
+    var cm := BoxMesh.new()
+    cm.size = Vector3(11, 5, 7)
+    cabin.mesh = cm
+    cabin.material_override = _make_mat(Color(0.88, 0.88, 0.82))
+    cabin.position = boat.position + Vector3(0, 4.5, 0)
+    add_child(cabin)
+
+func _add_showcase_vehicles() -> void:
+    _add_car(Vector3(25, 0, 20), Color(0.62, 0.12, 0.08))
+    _add_car(Vector3(42, 0, 20), Color(0.12, 0.22, 0.58))
+    _add_bike(Vector3(58, 0, 20))
+    
+func _add_car(pos: Vector3, paint: Color) -> void:
+    var root := Node3D.new()
+    root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
+    add_child(root)
+    var body := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = Vector3(5.0, 1.35, 2.35)
+    body.mesh = bm
+    body.material_override = _make_mat(paint, 0.35)
+    body.position.y = 1.0
+    root.add_child(body)
+    var cabin := MeshInstance3D.new()
+    var cm := BoxMesh.new()
+    cm.size = Vector3(2.6, 1.0, 2.0)
+    cabin.mesh = cm
+    cabin.material_override = _make_mat(Color(0.12, 0.22, 0.27, 0.82), 0.2)
+    cabin.position = Vector3(-0.25, 2.05, 0)
+    root.add_child(cabin)
+    for x in [-1.6, 1.6]:
+        for z in [-1.22, 1.22]:
+            var wheel := MeshInstance3D.new()
+            var w := CylinderMesh.new()
+            w.top_radius = 0.48
+            w.bottom_radius = 0.48
+            w.height = 0.28
+            wheel.mesh = w
+            wheel.material_override = _make_mat(Color(0.035, 0.04, 0.04))
+            wheel.rotation.x = PI * 0.5
+            wheel.position = Vector3(x, 0.55, z)
+            root.add_child(wheel)
+
+func _add_bike(pos: Vector3) -> void:
+    var root := Node3D.new()
+    root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
+    add_child(root)
+    var frame := MeshInstance3D.new()
+    var fm := BoxMesh.new()
+    fm.size = Vector3(2.5, 0.28, 0.35)
+    frame.mesh = fm
+    frame.material_override = _make_mat(Color(0.72, 0.16, 0.06), 0.35)
+    frame.position.y = 1.0
+    root.add_child(frame)
+    for x in [-1.0, 1.0]:
+        var wheel := MeshInstance3D.new()
+        var wm := TorusMesh.new()
+        wm.inner_radius = 0.32
+        wm.outer_radius = 0.48
+        wheel.mesh = wm
+        wheel.material_override = _make_mat(Color(0.025, 0.03, 0.03))
+        wheel.rotation.y = PI * 0.5
+        wheel.position = Vector3(x, 0.55, 0)
+        root.add_child(wheel)
