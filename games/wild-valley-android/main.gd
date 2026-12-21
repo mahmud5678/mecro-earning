@@ -4,134 +4,98 @@ class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
     const MAP_SIZE := 2600.0
 
-    func _map_point(world_x: float, world_z: float, center: Vector2, map_scale: float) -> Vector2:
-        return center + Vector2(world_x, -world_z) * map_scale
+    func _map_point(x: float, z: float, center: Vector2, scale: float) -> Vector2:
+        return center + Vector2(x, -z) * scale
 
     func _draw() -> void:
         var side := minf(size.x - 34.0, size.y - 34.0)
-        var map_scale := side / MAP_SIZE
+        var scale := side / MAP_SIZE
         var center := size * 0.5
-        var map_rect := Rect2(center - Vector2(MAP_SIZE, MAP_SIZE) * map_scale * 0.5, Vector2(MAP_SIZE, MAP_SIZE) * map_scale)
         var font := ThemeDB.fallback_font
-
-        # Premium atlas-style background and map frame
-        draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.055, 0.052, 1.0))
-        draw_rect(map_rect.grow(7.0), Color(0.10, 0.15, 0.13, 1.0))
-        draw_rect(map_rect, Color(0.24, 0.34, 0.22, 1.0))
-        draw_rect(map_rect, Color(0.69, 0.75, 0.59, 1.0), false, 2.0)
-
-        # Fine coordinate grid
-        for i in range(-1200, 1201, 200):
-            var gx1 := _map_point(float(i), -1300.0, center, map_scale)
-            var gx2 := _map_point(float(i), 1300.0, center, map_scale)
-            var gz1 := _map_point(-1300.0, float(i), center, map_scale)
-            var gz2 := _map_point(1300.0, float(i), center, map_scale)
-            draw_line(gx1, gx2, Color(0.78, 0.84, 0.68, 0.10), 1.0)
-            draw_line(gz1, gz2, Color(0.78, 0.84, 0.68, 0.10), 1.0)
-
-        # Soft terrain zones
-        var forest_centers := [Vector2(-650, 420), Vector2(-720, -420), Vector2(700, 360), Vector2(650, -350), Vector2(-80, 850)]
-        for forest in forest_centers:
-            var fp := _map_point(forest.x, forest.y, center, map_scale)
-            draw_circle(fp, 58.0 * map_scale, Color(0.12, 0.27, 0.15, 0.42))
-            for tree_i in 9:
-                var offset := Vector2(cos(tree_i * 2.4), sin(tree_i * 2.4)) * (18.0 + float(tree_i % 3) * 10.0) * map_scale
-                draw_circle(fp + offset, maxf(1.4, 5.0 * map_scale), Color(0.30, 0.43, 0.25, 0.9))
-
-        # Mountain ranges with contour rings and peak symbols
-        for i in 44:
-            var angle := TAU * float(i) / 44.0
-            var radius := 850.0 + float(i % 3) * 42.0
-            var mountain_pos := _map_point(cos(angle) * radius, sin(angle) * radius, center, map_scale)
-            var peak_radius := maxf(3.0, 24.0 * map_scale)
-            draw_circle(mountain_pos, peak_radius * 1.55, Color(0.29, 0.36, 0.30, 0.34))
-            draw_arc(mountain_pos, peak_radius * 1.55, 0.0, TAU, 24, Color(0.72, 0.77, 0.64, 0.32), 1.0)
-            draw_colored_polygon(PackedVector2Array([mountain_pos + Vector2(0, -peak_radius), mountain_pos + Vector2(peak_radius, peak_radius * 0.65), mountain_pos + Vector2(-peak_radius, peak_radius * 0.65)]), Color(0.52, 0.58, 0.49, 1.0))
-            draw_line(mountain_pos + Vector2(0, -peak_radius), mountain_pos + Vector2(0, peak_radius * 0.65), Color(0.84, 0.86, 0.72, 0.75), 1.0)
-
-        # Curving river with dark banks and bright water
-        var river_points := PackedVector2Array()
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.018, 0.035, 0.045, 1.0))
+        draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.055, 0.10, 0.12, 1.0))
+        for ring in 5:
+            draw_arc(center, side * (0.46 + ring * 0.055), 0.0, TAU, 96, Color(0.10, 0.30, 0.39, 0.18), 2.0)
+        var coast := PackedVector2Array()
+        var land := PackedVector2Array()
+        for i in 48:
+            var angle := TAU * float(i) / 48.0
+            var variation := 1.0 + 0.075 * sin(angle * 3.0) + 0.045 * cos(angle * 7.0)
+            var radius := side * 0.465 * variation
+            coast.append(center + Vector2(cos(angle), sin(angle)) * radius)
+            land.append(center + Vector2(cos(angle), sin(angle)) * radius * 0.965)
+        draw_colored_polygon(coast, Color(0.20, 0.46, 0.48, 1.0))
+        draw_colored_polygon(land, Color(0.31, 0.43, 0.25, 1.0))
+        draw_polyline(coast, Color(0.65, 0.80, 0.68, 0.9), 2.0, true)
+        var biomes := [[Vector2(-690, 420), 210.0, Color(0.10, 0.29, 0.16, 0.76)], [Vector2(710, 350), 245.0, Color(0.13, 0.31, 0.17, 0.76)], [Vector2(-710, -430), 205.0, Color(0.12, 0.27, 0.17, 0.8)], [Vector2(650, -360), 190.0, Color(0.35, 0.32, 0.20, 0.75)], [Vector2(-40, 850), 175.0, Color(0.37, 0.39, 0.21, 0.8)]]
+        for biome in biomes:
+            draw_circle(_map_point(biome[0].x, biome[0].y, center, scale), biome[1] * scale, biome[2])
+        for i in 38:
+            var angle := -2.75 + float(i) / 38.0 * 2.35
+            var radius := 890.0 + float(i % 4) * 42.0
+            var peak := _map_point(cos(angle) * radius, sin(angle) * radius, center, scale)
+            var pr := maxf(4.0, 25.0 * scale)
+            draw_circle(peak, pr * 1.65, Color(0.17, 0.22, 0.20, 0.55))
+            draw_arc(peak, pr * 1.65, 0.0, TAU, 20, Color(0.77, 0.79, 0.65, 0.38), 1.0)
+            draw_colored_polygon(PackedVector2Array([peak + Vector2(0, -pr), peak + Vector2(pr, pr * 0.7), peak + Vector2(-pr, pr * 0.7)]), Color(0.61, 0.65, 0.55, 1.0))
+        var river := PackedVector2Array()
         for i in 101:
             var z := -850.0 + float(i) * 17.0
-            var x := sin(z * 0.004) * 72.0
-            river_points.append(_map_point(x, z, center, map_scale))
-        for i in range(1, river_points.size()):
-            draw_line(river_points[i - 1], river_points[i], Color(0.055, 0.23, 0.29, 1.0), maxf(4.0, 17.0 * map_scale), true)
-            draw_line(river_points[i - 1], river_points[i], Color(0.13, 0.56, 0.75, 1.0), maxf(2.0, 10.0 * map_scale), true)
-            draw_line(river_points[i - 1] + Vector2(0, -1), river_points[i] + Vector2(0, -1), Color(0.54, 0.82, 0.88, 0.55), 1.0, true)
-
-        # Main roads: dark casing, pale surface, center dashes
-        var road_pairs := [
-            [Vector2(-900, 0), Vector2(900, 0)],
-            [Vector2(-260, -210), Vector2(340, 260)],
-            [Vector2(340, 260), Vector2(760, 430)],
-            [Vector2(520, -440), Vector2(500, -680)],
-            [Vector2(-570, 470), Vector2(-820, -500)]
-        ]
-        for pair in road_pairs:
-            var a := _map_point(pair[0].x, pair[0].y, center, map_scale)
-            var b := _map_point(pair[1].x, pair[1].y, center, map_scale)
-            draw_line(a, b, Color(0.12, 0.14, 0.12, 1.0), maxf(4.0, 12.0 * map_scale), true)
-            draw_line(a, b, Color(0.72, 0.67, 0.52, 1.0), maxf(2.0, 7.0 * map_scale), true)
-            var segments := 16
-            for dash_i in range(0, segments, 2):
-                var p1 := a.lerp(b, float(dash_i) / segments)
-                var p2 := a.lerp(b, float(dash_i + 1) / segments)
-                draw_line(p1, p2, Color(0.96, 0.88, 0.66, 0.8), 1.0, true)
-
-        # Airport runway and harbor basin
-        var runway_a := _map_point(285, -720, center, map_scale)
-        var runway_b := _map_point(755, -720, center, map_scale)
-        draw_line(runway_a, runway_b, Color(0.13, 0.15, 0.15, 1.0), maxf(5.0, 25.0 * map_scale), true)
-        draw_line(runway_a, runway_b, Color(0.77, 0.80, 0.77, 1.0), maxf(3.0, 19.0 * map_scale), true)
-        for runway_i in 9:
-            var mark_pos := runway_a.lerp(runway_b, float(runway_i + 1) / 10.0)
-            draw_line(mark_pos + Vector2(0, -3), mark_pos + Vector2(0, 3), Color(0.97, 0.97, 0.88, 0.9), 1.0)
-        var harbor := _map_point(-850, 760, center, map_scale)
-        draw_circle(harbor, maxf(7.0, 57.0 * map_scale), Color(0.07, 0.32, 0.43, 1.0))
-        draw_arc(harbor, maxf(7.0, 57.0 * map_scale), 0.0, TAU, 32, Color(0.38, 0.70, 0.76, 0.8), 1.5)
-
-        # Settlement areas and premium location pins
-        var locations := [
-            {"pos": Vector2(-260, -210), "name": "GREENFIELD", "sub": "VILLAGE"},
-            {"pos": Vector2(340, 260), "name": "RIVER TOWN", "sub": "MARKET"},
-            {"pos": Vector2(520, -680), "name": "AIRPORT", "sub": "RUNWAY"},
-            {"pos": Vector2(-850, 760), "name": "SOUTH HARBOR", "sub": "DOCK"},
-            {"pos": Vector2(760, 430), "name": "EAST SETTLEMENT", "sub": "HOMES"},
-            {"pos": Vector2(-820, -500), "name": "HIGHLAND", "sub": "OUTPOST"}
-        ]
-        for place in locations:
-            var p: Vector2 = place["pos"]
-            var marker := _map_point(p.x, p.y, center, map_scale)
-            draw_circle(marker, 10.0, Color(0.08, 0.12, 0.09, 0.9))
-            draw_circle(marker, 7.0, Color(0.96, 0.72, 0.28, 1.0))
-            draw_circle(marker, 3.0, Color(1.0, 0.94, 0.70, 1.0))
+            river.append(_map_point(sin(z * 0.004) * 72.0, z, center, scale))
+        for i in range(1, river.size()):
+            draw_line(river[i - 1], river[i], Color(0.045, 0.20, 0.27, 1.0), maxf(5.0, 22.0 * scale), true)
+            draw_line(river[i - 1], river[i], Color(0.13, 0.54, 0.70, 1.0), maxf(3.0, 13.0 * scale), true)
+        var roads := [[Vector2(-900, 0), Vector2(900, 0)], [Vector2(-260, -210), Vector2(340, 260)], [Vector2(340, 260), Vector2(760, 430)], [Vector2(520, -440), Vector2(500, -680)], [Vector2(-570, 470), Vector2(-820, -500)], [Vector2(-850, 760), Vector2(-570, 470)]]
+        for road in roads:
+            var a := _map_point(road[0].x, road[0].y, center, scale)
+            var b := _map_point(road[1].x, road[1].y, center, scale)
+            draw_line(a, b, Color(0.10, 0.12, 0.11, 1.0), maxf(4.0, 13.0 * scale), true)
+            draw_line(a, b, Color(0.73, 0.68, 0.52, 1.0), maxf(2.0, 7.0 * scale), true)
+        var runway_a := _map_point(285, -720, center, scale)
+        var runway_b := _map_point(755, -720, center, scale)
+        draw_line(runway_a, runway_b, Color(0.10, 0.12, 0.13, 1.0), maxf(6.0, 28.0 * scale), true)
+        draw_line(runway_a, runway_b, Color(0.76, 0.80, 0.78, 1.0), maxf(3.0, 20.0 * scale), true)
+        for i in 9:
+            var mark := runway_a.lerp(runway_b, float(i + 1) / 10.0)
+            draw_line(mark + Vector2(0, -3), mark + Vector2(0, 3), Color.WHITE, 1.0)
+        var harbor := _map_point(-850, 760, center, scale)
+        draw_circle(harbor, maxf(8.0, 66.0 * scale), Color(0.06, 0.28, 0.39, 1.0))
+        draw_arc(harbor, maxf(8.0, 66.0 * scale), 0.0, TAU, 32, Color(0.58, 0.78, 0.76, 0.9), 2.0)
+        var settlements := [[Vector2(-260, -210), 95.0], [Vector2(340, 260), 125.0], [Vector2(760, 430), 100.0], [Vector2(-820, -500), 85.0], [Vector2(-570, 470), 75.0]]
+        for settlement in settlements:
+            var sp := _map_point(settlement[0].x, settlement[0].y, center, scale)
+            draw_circle(sp, settlement[1] * scale, Color(0.72, 0.64, 0.43, 0.22))
+            for j in 12:
+                var ha := float(j) * 2.399
+                var hp := sp + Vector2(cos(ha), sin(ha)) * settlement[1] * scale * (0.35 + float(j % 3) * 0.18)
+                draw_rect(Rect2(hp - Vector2(2, 2), Vector2(4, 4)), Color(0.86, 0.79, 0.62, 0.95))
+        var places := [[Vector2(-260, -210), "GREENFIELD", "VILLAGE"], [Vector2(340, 260), "RIVER TOWN", "MARKET"], [Vector2(520, -680), "AIRPORT", "RUNWAY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(760, 430), "EAST SETTLEMENT", "HOMES"], [Vector2(-820, -500), "HIGHLAND", "OUTPOST"]]
+        for place in places:
+            var p: Vector2 = place[0]
+            var marker := _map_point(p.x, p.y, center, scale)
+            draw_circle(marker, 10.0, Color(0.04, 0.08, 0.08, 0.95))
+            draw_circle(marker, 7.0, Color(1.0, 0.72, 0.24, 1.0))
+            draw_circle(marker, 3.0, Color(1.0, 0.96, 0.78, 1.0))
             var label_pos := marker + Vector2(12, -7)
-            var label_text: String = place["name"]
-            draw_string(font, label_pos + Vector2(1, 1), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.04, 0.07, 0.05, 0.9))
-            draw_string(font, label_pos, label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.75, 1.0))
-
-        # North compass
+            draw_string(font, label_pos + Vector2(1, 2), place[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.02, 0.04, 0.04, 1.0))
+            draw_string(font, label_pos, place[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.95, 0.78, 1.0))
+            draw_string(font, label_pos + Vector2(0, 13), place[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.77, 0.86, 0.79, 1.0))
         var compass := Vector2(size.x - 38.0, 38.0)
-        draw_circle(compass, 20.0, Color(0.07, 0.11, 0.10, 0.88))
-        draw_arc(compass, 16.0, 0.0, TAU, 24, Color(0.75, 0.82, 0.68, 0.9), 1.2)
-        draw_colored_polygon(PackedVector2Array([compass + Vector2(0, -13), compass + Vector2(-5, 5), compass + Vector2(0, 2), compass + Vector2(5, 5)]), Color(0.95, 0.36, 0.25, 1.0))
-        draw_string(font, compass + Vector2(-5, -24), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-
-        # Live player position and subtle locator ring
-        var player_dot := _map_point(player_position.x, player_position.z, center, map_scale)
-        draw_arc(player_dot, 15.0, 0.0, TAU, 32, Color(1.0, 0.94, 0.78, 0.9), 2.0)
-        draw_circle(player_dot, 9.0, Color(1.0, 1.0, 1.0, 1.0))
-        draw_circle(player_dot, 5.5, Color(0.92, 0.16, 0.13, 1.0))
-        draw_string(font, player_dot + Vector2(12, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-
-        # Scale and coordinate footer
-        var scale_y := size.y - 18.0
-        draw_line(Vector2(18, scale_y), Vector2(78, scale_y), Color(0.93, 0.90, 0.74, 1.0), 2.0)
-        draw_line(Vector2(18, scale_y - 4), Vector2(18, scale_y + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
-        draw_line(Vector2(78, scale_y - 4), Vector2(78, scale_y + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
-        draw_string(font, Vector2(86, scale_y + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.86, 0.91, 0.78, 1.0))
-        draw_string(font, Vector2(size.x - 165, scale_y + 5), "WORLD ATLAS  /  01", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.66, 0.76, 0.65, 1.0))
+        draw_circle(compass, 21.0, Color(0.025, 0.06, 0.07, 0.92))
+        draw_arc(compass, 17.0, 0.0, TAU, 24, Color(0.76, 0.86, 0.79, 0.95), 1.2)
+        draw_colored_polygon(PackedVector2Array([compass + Vector2(0, -14), compass + Vector2(-5, 5), compass + Vector2(0, 2), compass + Vector2(5, 5)]), Color(1.0, 0.30, 0.22, 1.0))
+        draw_string(font, compass + Vector2(-5, -25), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+        var dot := _map_point(player_position.x, player_position.z, center, scale)
+        draw_circle(dot, 17.0, Color(0.14, 0.72, 0.95, 0.18))
+        draw_arc(dot, 15.0, 0.0, TAU, 32, Color(0.40, 0.86, 1.0, 1.0), 2.0)
+        draw_colored_polygon(PackedVector2Array([dot + Vector2(0, -13), dot + Vector2(9, 9), dot + Vector2(-9, 9)]), Color(1.0, 0.24, 0.18, 1.0))
+        draw_string(font, dot + Vector2(13, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+        var sy := size.y - 18.0
+        draw_line(Vector2(18, sy), Vector2(78, sy), Color(0.93, 0.90, 0.74, 1.0), 2.0)
+        draw_line(Vector2(18, sy - 4), Vector2(18, sy + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
+        draw_line(Vector2(78, sy - 4), Vector2(78, sy + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
+        draw_string(font, Vector2(86, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.88, 0.94, 0.87, 1.0))
+        draw_string(font, Vector2(size.x - 165, sy + 5), "WILD VALLEY / ATLAS 01", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.73, 0.84, 0.78, 1.0))
 
 const WORLD_SIZE := 2600.0
 const TREE_COUNT := 760
@@ -486,7 +450,7 @@ func _build_map_overlay(layer: CanvasLayer) -> void:
     map_overlay.add_child(backdrop)
 
     var title := Label.new()
-    title.text = "WILD VALLEY  •  FULL WORLD MAP"
+    title.text = "MECRO WILD VALLEY  •  WORLD ATLAS"
     title.position = Vector2(22, 12)
     title.add_theme_font_size_override("font_size", 20)
     title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.56))
@@ -509,7 +473,7 @@ func _build_map_overlay(layer: CanvasLayer) -> void:
     map_overlay.add_child(map_view)
 
     var legend := Label.new()
-    legend.text = "RED = YOU     GOLD = TOWNS     BLUE = RIVER / HARBOR     GREY = MOUNTAINS"
+    legend.text = "YOU  •  SETTLEMENTS  •  RIVER  •  FOREST  •  MOUNTAIN  •  AIRPORT  •  HARBOR"
     legend.position = Vector2(18, -48)
     legend.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
     legend.add_theme_font_size_override("font_size", 12)
