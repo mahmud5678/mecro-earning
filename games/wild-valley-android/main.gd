@@ -435,7 +435,7 @@ func _add_collectibles() -> void:
             x += 90.0
         var pickup := Area3D.new()
         pickup.name = "ValleyToken_%02d" % i
-        pickup.position = Vector3(x, _ground_height(x, z) + 1.1, z)
+        pickup.position = Vector3(x, 1.1, z)
         var shape_node := CollisionShape3D.new()
         var sphere_shape := SphereShape3D.new()
         sphere_shape.radius = 2.0
@@ -463,7 +463,7 @@ func _add_sign(pos: Vector3, caption: String) -> void:
     post_mesh.size = Vector3(0.35, 3.2, 0.35)
     post.mesh = post_mesh
     post.material_override = _make_mat(Color(0.22, 0.16, 0.10))
-    post.position = Vector3(pos.x, _ground_height(pos.x, pos.z) + 1.6, pos.z)
+    post.position = Vector3(pos.x, 1.6, pos.z)
     add_child(post)
     var board := MeshInstance3D.new()
     var board_mesh := BoxMesh.new()
