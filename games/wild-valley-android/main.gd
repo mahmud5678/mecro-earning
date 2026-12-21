@@ -22,6 +22,10 @@ var joy_base: ColorRect
 var joy_knob: ColorRect
 var hint: Label
 var limbs: Array[Node3D] = []
+var drive_target: Node3D
+var driving := false
+var vehicle_speed := 0.0
+var vehicle_label: Label
 
 func _ready() -> void:
     _build_environment()
@@ -284,6 +288,14 @@ func _build_ui() -> void:
     var run_btn := _make_button("RUN", Vector2(-132, -92))
     run_btn.button_down.connect(func(): running = true)
     run_btn.button_up.connect(func(): running = false)
+    var drive_btn := _make_button("DRIVE", Vector2(-132, -270))
+    drive_btn.pressed.connect(_toggle_driving)
+    vehicle_label = Label.new()
+    vehicle_label.text = "Walk near the red car and tap DRIVE"
+    vehicle_label.position = Vector2(20, 48)
+    vehicle_label.add_theme_font_size_override("font_size", 15)
+    vehicle_label.add_theme_color_override("font_color", Color.WHITE)
+    touch_ui.add_child(vehicle_label)
     hint = Label.new()
     hint.text = "DRAG RIGHT SIDE TO LOOK AROUND"
     hint.position = Vector2(20, 18)
@@ -352,6 +364,21 @@ func _update_joystick(pos: Vector2) -> void:
     joy_vector = Vector2(delta.x, -delta.y).limit_length(55.0) / 55.0
     joy_knob.position = Vector2(46, 46) + delta.limit_length(55.0) / 55.0 * 48.0
 
+func _toggle_driving() -> void:
+    if not driving:
+        if player.global_position.distance_to(drive_target.global_position) < 18.0:
+            driving = true
+            player.visible = false
+            vehicle_label.text = "DRIVING • DRIVE to exit"
+        else:
+            vehicle_label.text = "Go closer to the red car first"
+    else:
+        driving = false
+        player.visible = true
+        player.global_position = drive_target.global_position + Vector3(0, 0, 4)
+        vehicle_speed = 0.0
+        vehicle_label.text = "Walk near the red car and tap DRIVE"
+
 func _jump() -> void:
     if player.is_on_floor():
         player.velocity.y = 6.5
@@ -375,6 +402,15 @@ func _physics_process(delta: float) -> void:
         Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
     )
     var input_vec := joy_vector if joy_vector.length() > 0.05 else keyboard
+    if driving:
+        var steer := input_vec.x
+        var throttle := -input_vec.y
+        vehicle_speed = move_toward(vehicle_speed, throttle * 24.0, 16.0 * delta)
+        drive_target.rotation.y -= steer * delta * (0.8 + absf(vehicle_speed) * 0.035)
+        drive_target.position += -drive_target.global_basis.z * vehicle_speed * delta
+        drive_target.position.y = _ground_height(drive_target.position.x, drive_target.position.z)
+        player.global_position = drive_target.global_position
+        return
     var forward := -pivot.global_basis.z
     var right := pivot.global_basis.x
     var direction := (right * input_vec.x + forward * input_vec.y).normalized()
@@ -535,11 +571,11 @@ func _add_harbor() -> void:
     add_child(cabin)
 
 func _add_showcase_vehicles() -> void:
-    _add_car(Vector3(25, 0, 20), Color(0.62, 0.12, 0.08))
+    drive_target = _add_car(Vector3(25, 0, 20), Color(0.62, 0.12, 0.08))
     _add_car(Vector3(42, 0, 20), Color(0.12, 0.22, 0.58))
     _add_bike(Vector3(58, 0, 20))
     
-func _add_car(pos: Vector3, paint: Color) -> void:
+func _add_car(pos: Vector3, paint: Color) -> Node3D:
     var root := Node3D.new()
     root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
     add_child(root)
@@ -569,6 +605,7 @@ func _add_car(pos: Vector3, paint: Color) -> void:
             wheel.rotation.x = PI * 0.5
             wheel.position = Vector3(x, 0.55, z)
             root.add_child(wheel)
+    return root
 
 func _add_bike(pos: Vector3) -> void:
     var root := Node3D.new()
