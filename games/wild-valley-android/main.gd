@@ -364,17 +364,24 @@ func _update_joystick(pos: Vector2) -> void:
     joy_vector = Vector2(delta.x, -delta.y).limit_length(55.0) / 55.0
     joy_knob.position = Vector2(46, 46) + delta.limit_length(55.0) / 55.0 * 48.0
 
+func _set_player_model_visible(show_model: bool) -> void:
+    for child in player.get_children():
+        if child is MeshInstance3D:
+            child.visible = show_model
+    for limb in limbs:
+        limb.visible = show_model
+
 func _toggle_driving() -> void:
     if not driving:
         if player.global_position.distance_to(drive_target.global_position) < 18.0:
             driving = true
-            player.visible = false
+            _set_player_model_visible(false)
             vehicle_label.text = "DRIVING • DRIVE to exit"
         else:
             vehicle_label.text = "Go closer to the red car first"
     else:
         driving = false
-        player.visible = true
+        _set_player_model_visible(true)
         player.global_position = drive_target.global_position + Vector3(0, 0, 4)
         vehicle_speed = 0.0
         vehicle_label.text = "Walk near the red car and tap DRIVE"
