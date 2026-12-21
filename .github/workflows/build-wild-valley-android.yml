@@ -15,12 +15,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Configure Android build environment
+        run: |
+          apt-get update
+          apt-get install -y openjdk-17-jdk
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Godot Android export templates
+        working-directory: games/wild-valley-android
+        run: |
+          godot --headless --editor --path . --install-android-build-template
+          mkdir -p build
+
       - name: Build debug APK
         working-directory: games/wild-valley-android
         run: |
-          mkdir -p build
           godot --headless --path . --editor --quit
           godot --headless --path . --export-debug "Android" build/mecro-wild-valley-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
