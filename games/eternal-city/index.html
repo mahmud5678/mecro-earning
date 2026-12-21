@@ -38,8 +38,8 @@ const dummy=new THREE.Object3D(),trunkGeo=new THREE.CylinderGeometry(.28,.48,4,7
 const crownGeos=[new THREE.ConeGeometry(2.3,4.1,8),new THREE.ConeGeometry(2.05,4.1,8),new THREE.ConeGeometry(1.8,4.1,8)];
 const crowns=crownGeos.map((g,j)=>new THREE.InstancedMesh(g,mat([0x275d39,0x347448,0x416f3d][j]),treeData.length));
 treeData.forEach((t,i)=>{const y=heightAt(t.x,t.z);dummy.position.set(t.x,y+2*t.s,t.z);dummy.scale.setScalar(t.s);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);for(let j=0;j<3;j++){dummy.position.set(t.x,y+(4+j*1.25)*t.s,t.z);dummy.scale.set(t.s,t.s,t.s);dummy.updateMatrix();crowns[j].setMatrixAt(i,dummy.matrix)}});trunks.instanceMatrix.needsUpdate=true;scene.add(trunks);crowns.forEach(m=>{m.instanceMatrix.needsUpdate=true;scene.add(m)});
-// rocks and grass clumps
-for(let i=0;i<700;i++){let x=(rand()-.5)*2350,z=(rand()-.5)*2350;if(Math.hypot(x,z)<12)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+rand()*1.8,0),mat(i%2?0x777b69:0x8d8c78));rock.position.set(x,heightAt(x,z)+.3,z);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;scene.add(rock)}
+// Instanced rocks keep the large world smoother on mid-range phones
+const rockGeo=new THREE.DodecahedronGeometry(1,0),rockA=new THREE.InstancedMesh(rockGeo,mat(0x777b69),350),rockB=new THREE.InstancedMesh(rockGeo,mat(0x8d8c78),350);for(let i=0;i<700;i++){let x=(rand()-.5)*2350,z=(rand()-.5)*2350;if(Math.hypot(x,z)<12)continue;dummy.position.set(x,heightAt(x,z)+.3,z);let sc=.5+rand()*1.8;dummy.scale.set(sc,sc*(.65+rand()*.6),sc);dummy.rotation.set(rand(),rand(),rand());dummy.updateMatrix();(i%2?rockA:rockB).setMatrixAt(Math.floor(i/2),dummy.matrix)}rockA.instanceMatrix.needsUpdate=true;rockB.instanceMatrix.needsUpdate=true;scene.add(rockA,rockB);
 // detailed humanoid explorer
 const player=new THREE.Group();scene.add(player);let characterMixer=null,characterActions={},activeCharacterAction='';
 const skin=mat(0xb77e5e),dark=mat(0x202a2d),shirt=mat(0x315d4b),pants=mat(0x35404b),boots=mat(0x282b2a),cloth=mat(0x9d704e);
