@@ -25,7 +25,7 @@ class WorldMapView extends Control:
 
         # River
         var previous := _map_point(sin(-850.0 * 0.004) * 72.0, -850.0, center, map_scale)
-        for i in 1:101:
+        for i in range(1, 101):
             var z := -850.0 + float(i) * 17.0
             var x := sin(z * 0.004) * 72.0
             var current := _map_point(x, z, center, map_scale)
