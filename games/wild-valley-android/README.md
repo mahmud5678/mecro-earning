@@ -1,6 +1,15 @@
 # MECRO: WILD VALLEY — Android Prototype
 
-This is a new native Godot Android project. It is separate from the browser demo.
+Native Godot Android open-world project.
+
+## Current world upgrade
+- Expanded playable world boundary to 2.4 km square.
+- Added six settlement areas, procedural forests and mountain perimeter.
+- Added connecting asphalt roads and center markings.
+- Added airport runway, terminal and a static passenger-aircraft model.
+- Added a small harbor, dock and boat model.
+- Added static car and motorcycle display models.
+- Retained mobile joystick, touch-look 360 camera, jump/run controls and day/night cycle.
 
 ## Controls
 - Left bottom: movement joystick
@@ -10,6 +19,7 @@ This is a new native Godot Android project. It is separate from the browser demo
 - Desktop: arrow keys / WASD, mouse drag
 
 ## Build
-The GitHub Actions workflow builds a debug APK and uploads it as an artifact. Open the repository Actions tab, open the latest Android APK build, then download the `wild-valley-debug-apk` artifact.
+GitHub Actions builds a debug APK and uploads it as `wild-valley-debug-apk`. Open the repository Actions tab, select the latest Android APK build, then download the artifact ZIP.
 
-This is a playable prototype, not a finished 1–2 GB photorealistic game. It uses procedural placeholder meshes and materials. Real character/environment asset packs, animations, audio, vehicles and detailed terrain are planned for later milestones.
+## Important
+This is still a procedural prototype. The airport, aircraft, cars, bike and boat are static visual models, not yet drivable/flyable. The project does not yet contain production-grade external 3D asset packs, detailed animated characters, missions, or full vehicle physics. APK size depends on imported assets and compression; a 600 MB package is a target, not a guaranteed output.
