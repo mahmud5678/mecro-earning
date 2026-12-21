@@ -354,7 +354,7 @@ func _process(delta: float) -> void:
     elapsed += delta
     var phase := fposmod(elapsed / 420.0, 1.0)
     var sun_angle := phase * TAU - PI * 0.5
-    var daylight := clamp((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
+    var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
     sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
     sun.light_energy = 0.12 + daylight * 1.35
     sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
