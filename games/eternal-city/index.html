@@ -21,7 +21,7 @@ for(let i=0;i<42;i++){let a=i/42*Math.PI*2,r=1080+(i%4)*110,x=Math.cos(a)*r,z=Ma
 // winding river ribbon
 const riverPts=[];for(let i=0;i<=70;i++){let z=-1250+i*36;riverPts.push(new THREE.Vector3(175+Math.sin(i*.021)*240,heightAt(175+Math.sin(i*.021)*240,z)+.35,z))}const riverCurve=new THREE.CatmullRomCurve3(riverPts);const riverGeo=new THREE.BufferGeometry().setFromPoints(riverCurve.getPoints(700));const riverLine=new THREE.Mesh(new THREE.TubeGeometry(riverCurve,700,22,8,false),new THREE.MeshStandardMaterial({color:0x398fbd,roughness:.22,metalness:.12}));riverLine.position.y=.35;scene.add(riverLine);
 const bankMat=mat(0x9a9870);for(let side of [-1,1]){let pts=riverPts.map(p=>new THREE.Vector3(p.x+side*27,p.y-.15,p.z));const curve=new THREE.CatmullRomCurve3(pts);scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,500,2.4,5,false),bankMat))}
-function tree(x,z,s=1){let g=new THREE.Group();let y=heightAt(x,z);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28*s,.48*s,4*s,7),mat(0x60432d));trunk.position.y=2*s;trunk.castShadow=true;g.add(trunk);for(let j=0;j<3;j++){let crown=new THREE.Mesh(new THREE.ConeGeometry((2.3-j*.25)*s,4.1*s,8),mat([0x275d39,0x347448,0x416f3d][j]));crown.position.y=(4+j*1.25)*s;crown.castShadow=true;g.add(crown)}g.position.set(x,y,z);scene.add(g)}
+const treeData=[];function tree(x,z,s=1){treeData.push({x,z,s})}
 let seed=42;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 
 // Three explorable settlements, connecting roads and varied buildings
@@ -33,6 +33,11 @@ towns.forEach((t,ti)=>{road(t.x,t.z,18,640);road(t.x,t.z,620,18);for(let i=0;i<t
 road(-10,0,13,1750,.42);road(90,120,12,1550,-.38);road(-420,480,12,760,Math.PI/2);
 
 for(let i=0;i<1500;i++){let x=(rand()-.5)*2350,z=(rand()-.5)*2350,nearRiver=Math.abs(x-(175+Math.sin((z+1250)/36*.021)*240))<60;if(Math.hypot(x,z)<18||nearRiver)continue;tree(x,z,.65+rand()*.85)}
+// Instanced forest: thousands of trees with only four draw calls
+const dummy=new THREE.Object3D(),trunkGeo=new THREE.CylinderGeometry(.28,.48,4,7),trunks=new THREE.InstancedMesh(trunkGeo,mat(0x60432d),treeData.length);
+const crownGeos=[new THREE.ConeGeometry(2.3,4.1,8),new THREE.ConeGeometry(2.05,4.1,8),new THREE.ConeGeometry(1.8,4.1,8)];
+const crowns=crownGeos.map((g,j)=>new THREE.InstancedMesh(g,mat([0x275d39,0x347448,0x416f3d][j]),treeData.length));
+treeData.forEach((t,i)=>{const y=heightAt(t.x,t.z);dummy.position.set(t.x,y+2*t.s,t.z);dummy.scale.setScalar(t.s);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);for(let j=0;j<3;j++){dummy.position.set(t.x,y+(4+j*1.25)*t.s,t.z);dummy.scale.set(t.s,t.s,t.s);dummy.updateMatrix();crowns[j].setMatrixAt(i,dummy.matrix)}});trunks.instanceMatrix.needsUpdate=true;scene.add(trunks);crowns.forEach(m=>{m.instanceMatrix.needsUpdate=true;scene.add(m)});
 // rocks and grass clumps
 for(let i=0;i<700;i++){let x=(rand()-.5)*2350,z=(rand()-.5)*2350;if(Math.hypot(x,z)<12)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+rand()*1.8,0),mat(i%2?0x777b69:0x8d8c78));rock.position.set(x,heightAt(x,z)+.3,z);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;scene.add(rock)}
 // detailed humanoid explorer
