@@ -1,7 +1,7 @@
 extends Node3D
 
-const WORLD_SIZE := 2400.0
-const TREE_COUNT := 680
+const WORLD_SIZE := 2600.0
+const TREE_COUNT := 760
 var player: CharacterBody3D
 var pivot: Node3D
 var camera: Camera3D
@@ -26,6 +26,13 @@ var drive_target: Node3D
 var driving := false
 var vehicle_speed := 0.0
 var vehicle_label: Label
+var world_environment: WorldEnvironment
+var game_environment: Environment
+var pickup_count := 0
+var pickup_label: Label
+var objective_label: Label
+var weather_rain := false
+var weather_time := 0.0
 
 func _ready() -> void:
     _build_environment()
@@ -37,6 +44,8 @@ func _ready() -> void:
 func _build_environment() -> void:
     var env := WorldEnvironment.new()
     var e := Environment.new()
+    world_environment = env
+    game_environment = e
     e.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     sky_mat = ProceduralSkyMaterial.new()
@@ -114,6 +123,8 @@ func _build_world() -> void:
     _add_airport()
     _add_harbor()
     _add_showcase_vehicles()
+    _add_collectibles()
+    _add_landmark_signs()
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
@@ -290,6 +301,20 @@ func _build_ui() -> void:
     run_btn.button_up.connect(func(): running = false)
     var drive_btn := _make_button("DRIVE", Vector2(-132, -270))
     drive_btn.pressed.connect(_toggle_driving)
+    var weather_btn := _make_button("WEATHER", Vector2(-252, -270))
+    weather_btn.pressed.connect(_toggle_weather)
+    pickup_label = Label.new()
+    pickup_label.text = "VALLEY TOKENS: 0 / 20"
+    pickup_label.position = Vector2(20, 76)
+    pickup_label.add_theme_font_size_override("font_size", 16)
+    pickup_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+    touch_ui.add_child(pickup_label)
+    objective_label = Label.new()
+    objective_label.text = "MISSION 1: Explore Wild Valley and find 20 tokens"
+    objective_label.position = Vector2(20, 104)
+    objective_label.add_theme_font_size_override("font_size", 14)
+    objective_label.add_theme_color_override("font_color", Color.WHITE)
+    touch_ui.add_child(objective_label)
     vehicle_label = Label.new()
     vehicle_label.text = "Walk near the red car and tap DRIVE"
     vehicle_label.position = Vector2(20, 48)
@@ -370,6 +395,90 @@ func _set_player_model_visible(show_model: bool) -> void:
             child.visible = show_model
     for limb in limbs:
         limb.visible = show_model
+
+func _toggle_weather() -> void:
+    weather_rain = not weather_rain
+    if weather_rain:
+        game_environment.fog_density = 0.0032
+        game_environment.fog_light_color = Color(0.30, 0.38, 0.43)
+        sun.light_energy = 0.48
+        vehicle_label.text = "WEATHER: CLOUDY / RAIN MODE"
+    else:
+        game_environment.fog_density = 0.0015
+        game_environment.fog_light_color = Color(0.62, 0.72, 0.68)
+        vehicle_label.text = "WEATHER: CLEAR"
+
+func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
+    if body != player or not is_instance_valid(pickup):
+        return
+    pickup_count += 1
+    pickup.queue_free()
+    pickup_label.text = "VALLEY TOKENS: %d / 20" % mini(pickup_count, 20)
+    if pickup_count >= 20:
+        objective_label.text = "MISSION COMPLETE: Valley Explorer • Keep exploring!"
+    else:
+        objective_label.text = "MISSION 1: Collect %d more valley tokens" % (20 - pickup_count)
+
+func _add_collectibles() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 66221
+    var token_mat := StandardMaterial3D.new()
+    token_mat.albedo_color = Color(1.0, 0.68, 0.12)
+    token_mat.metallic = 0.72
+    token_mat.roughness = 0.24
+    token_mat.emission_enabled = true
+    token_mat.emission = Color(0.8, 0.32, 0.03)
+    for i in 42:
+        var x := rng.randf_range(-1050.0, 1050.0)
+        var z := rng.randf_range(-1050.0, 1050.0)
+        if Vector2(x, z).length() < 28.0:
+            x += 90.0
+        var pickup := Area3D.new()
+        pickup.name = "ValleyToken_%02d" % i
+        pickup.position = Vector3(x, _ground_height(x, z) + 1.1, z)
+        var shape_node := CollisionShape3D.new()
+        var sphere_shape := SphereShape3D.new()
+        sphere_shape.radius = 2.0
+        shape_node.shape = sphere_shape
+        pickup.add_child(shape_node)
+        var token := MeshInstance3D.new()
+        var token_mesh := SphereMesh.new()
+        token_mesh.radius = 0.62
+        token_mesh.height = 1.24
+        token.mesh = token_mesh
+        token.material_override = token_mat
+        pickup.add_child(token)
+        add_child(pickup)
+        pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+
+func _add_landmark_signs() -> void:
+    _add_sign(Vector3(-260, 0, -155), "GREENFIELD VILLAGE")
+    _add_sign(Vector3(340, 0, 310), "RIVER TOWN")
+    _add_sign(Vector3(520, 0, -610), "WILD VALLEY AIRPORT")
+    _add_sign(Vector3(-850, 0, 630), "SOUTH HARBOR")
+
+func _add_sign(pos: Vector3, caption: String) -> void:
+    var post := MeshInstance3D.new()
+    var post_mesh := BoxMesh.new()
+    post_mesh.size = Vector3(0.35, 3.2, 0.35)
+    post.mesh = post_mesh
+    post.material_override = _make_mat(Color(0.22, 0.16, 0.10))
+    post.position = Vector3(pos.x, _ground_height(pos.x, pos.z) + 1.6, pos.z)
+    add_child(post)
+    var board := MeshInstance3D.new()
+    var board_mesh := BoxMesh.new()
+    board_mesh.size = Vector3(8.5, 1.5, 0.35)
+    board.mesh = board_mesh
+    board.material_override = _make_mat(Color(0.08, 0.25, 0.18))
+    board.position = post.position + Vector3(0, 1.6, 0)
+    add_child(board)
+    var label := Label3D.new()
+    label.text = caption
+    label.font_size = 30
+    label.position = board.position + Vector3(0, 0, 0.22)
+    label.modulate = Color(1.0, 0.94, 0.72)
+    label.pixel_size = 0.012
+    add_child(label)
 
 func _toggle_driving() -> void:
     if not driving:
