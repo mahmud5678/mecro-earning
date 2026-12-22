@@ -1352,7 +1352,8 @@ func _process(delta: float) -> void:
         snow_particles.global_position = player.global_position + Vector3(0, 12, 0)
     if hint:
         var time_text := "DAY ☀" if daylight > 0.5 else "NIGHT ☾"
-        var weather_text := ["CLEAR", "RAIN", "SNOW"][weather_state]
+        var weather_names: PackedStringArray = ["CLEAR", "RAIN", "SNOW"]
+        var weather_text: String = weather_names[clampi(weather_state, 0, 2)]
         hint.text = time_text + "  •  " + weather_text
     _check_mission_progress()
     if map_view != null and map_overlay.visible:
