@@ -431,49 +431,132 @@ func _build_player() -> void:
     player.name = "Player"
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.42
-    capsule.height = 1.9
+    capsule.radius = 0.34
+    capsule.height = 1.86
     collision.shape = capsule
-    collision.position.y = 0.95
+    collision.position.y = 0.93
     player.add_child(collision)
     add_child(player)
 
+    var skin := _make_mat(Color(0.68, 0.46, 0.32), 0.78)
+    var shirt := _make_mat(Color(0.055, 0.20, 0.27), 0.82)
+    var shirt_light := _make_mat(Color(0.10, 0.31, 0.38), 0.78)
+    var pants := _make_mat(Color(0.075, 0.105, 0.14), 0.94)
+    var shoes := _make_mat(Color(0.035, 0.042, 0.045), 0.72)
+    var hair_mat := _make_mat(Color(0.045, 0.032, 0.025), 0.95)
+
+    # Fitted jacket torso and shoulders.
     var torso := MeshInstance3D.new()
     var torso_mesh := CapsuleMesh.new()
-    torso_mesh.radius = 0.42
-    torso_mesh.height = 1.05
+    torso_mesh.radius = 0.34
+    torso_mesh.height = 0.92
     torso.mesh = torso_mesh
-    torso.material_override = _make_mat(Color(0.12, 0.34, 0.30))
-    torso.position.y = 1.25
+    torso.material_override = shirt
+    torso.position = Vector3(0, 1.28, 0)
     player.add_child(torso)
+
+    var chest := MeshInstance3D.new()
+    var chest_mesh := BoxMesh.new()
+    chest_mesh.size = Vector3(0.43, 0.48, 0.055)
+    chest.mesh = chest_mesh
+    chest.material_override = shirt_light
+    chest.position = Vector3(0, 1.34, -0.305)
+    player.add_child(chest)
+
+    var collar := MeshInstance3D.new()
+    var collar_mesh := TorusMesh.new()
+    collar_mesh.inner_radius = 0.105
+    collar_mesh.outer_radius = 0.15
+    collar.mesh = collar_mesh
+    collar.material_override = shirt_light
+    collar.position = Vector3(0, 1.77, 0)
+    collar.rotation.x = PI * 0.5
+    player.add_child(collar)
 
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
-    head_mesh.radius = 0.24
+    head_mesh.radius = 0.235
     head_mesh.height = 0.48
     head.mesh = head_mesh
-    head.material_override = _make_mat(Color(0.76, 0.59, 0.44))
-    head.position.y = 2.02
+    head.material_override = skin
+    head.position = Vector3(0, 2.02, -0.015)
     player.add_child(head)
 
     var hair := MeshInstance3D.new()
     var hair_mesh := SphereMesh.new()
-    hair_mesh.radius = 0.25
-    hair_mesh.height = 0.24
+    hair_mesh.radius = 0.245
+    hair_mesh.height = 0.25
     hair.mesh = hair_mesh
-    hair.material_override = _make_mat(Color(0.12, 0.10, 0.08))
-    hair.position = Vector3(0, 2.19, 0)
+    hair.material_override = hair_mat
+    hair.position = Vector3(0, 2.19, 0.005)
     player.add_child(hair)
 
+    # Face details are placed on the forward (-Z) side.
     for side in [-1.0, 1.0]:
-        var leg := _make_limb(0.15, 0.78, Color(0.16, 0.21, 0.24))
-        leg.position = Vector3(side * 0.19, 0.48, 0)
+        var eye := MeshInstance3D.new()
+        var eye_mesh := SphereMesh.new()
+        eye_mesh.radius = 0.027
+        eye_mesh.height = 0.035
+        eye.mesh = eye_mesh
+        eye.material_override = _make_mat(Color(0.035, 0.025, 0.02), 0.35)
+        eye.position = Vector3(side * 0.085, 2.045, -0.218)
+        player.add_child(eye)
+
+        var ear := MeshInstance3D.new()
+        var ear_mesh := SphereMesh.new()
+        ear_mesh.radius = 0.065
+        ear.mesh = ear_mesh
+        ear.material_override = skin
+        ear.position = Vector3(side * 0.225, 2.015, 0)
+        player.add_child(ear)
+
+    var nose := MeshInstance3D.new()
+    var nose_mesh := SphereMesh.new()
+    nose_mesh.radius = 0.045
+    nose_mesh.height = 0.075
+    nose.mesh = nose_mesh
+    nose.material_override = skin
+    nose.position = Vector3(0, 1.995, -0.235)
+    player.add_child(nose)
+
+    # Two-piece legs, boots, and articulated arms.
+    for side in [-1.0, 1.0]:
+        var leg := _make_limb(0.135, 0.78, Color(0.075, 0.105, 0.14))
+        leg.position = Vector3(side * 0.17, 0.53, 0.015)
+        leg.material_override = pants
         player.add_child(leg)
         limbs.append(leg)
-        var arm := _make_limb(0.11, 0.65, Color(0.68, 0.53, 0.40))
-        arm.position = Vector3(side * 0.48, 1.35, 0)
-        player.add_child(arm)
-        limbs.append(arm)
+
+        var boot := MeshInstance3D.new()
+        var boot_mesh := BoxMesh.new()
+        boot_mesh.size = Vector3(0.25, 0.16, 0.38)
+        boot.mesh = boot_mesh
+        boot.material_override = shoes
+        boot.position = Vector3(side * 0.17, 0.12, -0.075)
+        player.add_child(boot)
+
+        var sleeve := _make_limb(0.125, 0.62, Color(0.055, 0.20, 0.27))
+        sleeve.position = Vector3(side * 0.405, 1.34, 0)
+        sleeve.material_override = shirt
+        player.add_child(sleeve)
+        limbs.append(sleeve)
+
+        var hand := MeshInstance3D.new()
+        var hand_mesh := SphereMesh.new()
+        hand_mesh.radius = 0.105
+        hand.mesh = hand_mesh
+        hand.material_override = skin
+        hand.position = Vector3(side * 0.405, 0.99, -0.015)
+        player.add_child(hand)
+
+    # Small backpack adds a readable silhouette from the follow camera.
+    var backpack := MeshInstance3D.new()
+    var pack_mesh := BoxMesh.new()
+    pack_mesh.size = Vector3(0.43, 0.52, 0.20)
+    backpack.mesh = pack_mesh
+    backpack.material_override = _make_mat(Color(0.12, 0.16, 0.12), 0.96)
+    backpack.position = Vector3(0, 1.31, 0.29)
+    player.add_child(backpack)
 
     player.position = Vector3(0, 0.2, 8)
     pivot = Node3D.new()
