@@ -257,9 +257,12 @@ func _build_environment() -> void:
     add_child(env)
     sun = DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.25
-    sun.shadow_enabled = false
-    sun.directional_shadow_max_distance = 90.0
+    sun.light_energy = 1.35
+    # Short-range directional shadows keep the mobile renderer affordable.
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 62.0
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+    sun.shadow_bias = 0.055
     add_child(sun)
     weather_rng.seed = 902102
     _build_weather_particles()
@@ -460,27 +463,43 @@ func _build_world() -> void:
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
     var cm := CylinderMesh.new()
-    cm.top_radius = 0.16 * scale_factor
-    cm.bottom_radius = 0.42 * scale_factor
-    cm.height = 4.2 * scale_factor
-    cm.radial_segments = 9
+    cm.top_radius = 0.12 * scale_factor
+    cm.bottom_radius = 0.48 * scale_factor
+    cm.height = 4.8 * scale_factor
+    cm.radial_segments = 12
     trunk.mesh = cm
-    trunk.material_override = _make_surface_mat(Color(0.22, 0.135, 0.075), 0.55, 0.98)
-    trunk.position = pos + Vector3(0, 2.1 * scale_factor, 0)
+    trunk.material_override = _make_surface_mat(Color(0.20, 0.115, 0.065), 0.72, 0.99)
+    trunk.position = pos + Vector3(0, 2.4 * scale_factor, 0)
     add_child(trunk)
-    var shades := [Color(0.075, 0.20, 0.095), Color(0.10, 0.27, 0.12), Color(0.15, 0.33, 0.15), Color(0.22, 0.39, 0.18)]
-    # Overlapping irregular foliage masses create a fuller, less toy-like canopy.
-    for j in 5:
+
+    # Three angled limbs break the straight pole silhouette without excessive draw calls.
+    for branch_index in 3:
+        var branch := MeshInstance3D.new()
+        var branch_mesh := CylinderMesh.new()
+        branch_mesh.top_radius = 0.055 * scale_factor
+        branch_mesh.bottom_radius = 0.14 * scale_factor
+        branch_mesh.height = rng.randf_range(1.35, 1.9) * scale_factor
+        branch_mesh.radial_segments = 7
+        branch.mesh = branch_mesh
+        branch.material_override = trunk.material_override
+        var angle := TAU * float(branch_index) / 3.0 + rng.randf_range(-0.22, 0.22)
+        branch.position = pos + Vector3(cos(angle) * 0.72, rng.randf_range(3.0, 3.8), sin(angle) * 0.72) * scale_factor
+        branch.rotation = Vector3(cos(angle) * -0.72, 0.0, sin(angle) * 0.72)
+        add_child(branch)
+
+    var shades := [Color(0.045, 0.15, 0.065), Color(0.075, 0.22, 0.09), Color(0.12, 0.29, 0.11), Color(0.19, 0.35, 0.14)]
+    # Layered, differently sized crowns create a broader natural canopy silhouette.
+    for j in 6:
         var crown := MeshInstance3D.new()
         var sm := SphereMesh.new()
-        sm.radius = rng.randf_range(1.25, 1.85) * scale_factor
-        sm.height = sm.radius * rng.randf_range(1.45, 1.9)
-        sm.radial_segments = 12
-        sm.rings = 8
+        sm.radius = rng.randf_range(1.15, 1.95) * scale_factor
+        sm.height = sm.radius * rng.randf_range(1.25, 1.75)
+        sm.radial_segments = 14
+        sm.rings = 9
         crown.mesh = sm
-        crown.material_override = _make_surface_mat(shades[rng.randi_range(0, shades.size() - 1)], 0.34, 0.96)
-        crown.position = pos + Vector3(rng.randf_range(-1.0, 1.0) * scale_factor, rng.randf_range(3.4, 5.4) * scale_factor, rng.randf_range(-1.0, 1.0) * scale_factor)
-        crown.scale = Vector3(rng.randf_range(0.85, 1.2), rng.randf_range(0.9, 1.25), rng.randf_range(0.85, 1.2))
+        crown.material_override = _make_surface_mat(shades[rng.randi_range(0, shades.size() - 1)], 0.46, 0.98)
+        crown.position = pos + Vector3(rng.randf_range(-1.25, 1.25), rng.randf_range(3.8, 5.9), rng.randf_range(-1.25, 1.25)) * scale_factor
+        crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.88, 1.3), rng.randf_range(0.82, 1.22))
         add_child(crown)
 
 func _add_river() -> void:
