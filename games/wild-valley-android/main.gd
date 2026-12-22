@@ -312,6 +312,7 @@ func _build_world() -> void:
     _add_landmark_signs()
 
     _add_world_details()
+    _add_ground_cover()
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
@@ -1070,6 +1071,76 @@ func _add_world_details() -> void:
         rock.position = Vector3(x, _ground_height(x, z) + rock_mesh.radius * 0.45, z)
         rock.scale = Vector3(rng.randf_range(0.8, 1.6), 0.65, rng.randf_range(0.8, 1.4))
         add_child(rock)
+
+
+func _add_ground_cover() -> void:
+    # Batched vegetation adds visual density with a small number of draw calls.
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 735190
+
+    var grass_mesh := BoxMesh.new()
+    grass_mesh.size = Vector3(0.16, 0.82, 0.11)
+    grass_mesh.material = _make_mat(Color(0.25, 0.39, 0.16), 0.96)
+    var grass_batch := MultiMesh.new()
+    grass_batch.transform_format = MultiMesh.TRANSFORM_3D
+    grass_batch.mesh = grass_mesh
+    grass_batch.instance_count = 2600
+    var grass_count := 0
+    for attempt in 2600:
+        var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        var river_x := sin(z * 0.004) * 72.0
+        var blocked := absf(z) < 15.0 or absf(x - (z + 40.0)) < 13.0
+        blocked = blocked or (absf(x - 520.0) < 250.0 and absf(z + 720.0) < 48.0)
+        blocked = blocked or Vector2(x + 850.0, z - 760.0).length() < 115.0
+        blocked = blocked or absf(x - river_x) < 27.0
+        for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500)]:
+            if Vector2(x, z).distance_to(center) < 76.0:
+                blocked = true
+                break
+        if blocked:
+            continue
+        var s := rng.randf_range(0.55, 1.35)
+        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s))
+        grass_batch.set_instance_transform(grass_count, Transform3D(basis, Vector3(x, _ground_height(x, z) + 0.35 * s, z)))
+        grass_count += 1
+    grass_batch.visible_instance_count = grass_count
+    var grass_instances := MultiMeshInstance3D.new()
+    grass_instances.name = "BatchedGrassDetails"
+    grass_instances.multimesh = grass_batch
+    add_child(grass_instances)
+
+    var shrub_mesh := SphereMesh.new()
+    shrub_mesh.radius = 0.9
+    shrub_mesh.height = 1.5
+    shrub_mesh.material = _make_mat(Color(0.12, 0.27, 0.12), 0.98)
+    var shrub_batch := MultiMesh.new()
+    shrub_batch.transform_format = MultiMesh.TRANSFORM_3D
+    shrub_batch.mesh = shrub_mesh
+    shrub_batch.instance_count = 360
+    var shrub_count := 0
+    for attempt in 360:
+        var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        var river_x := sin(z * 0.004) * 72.0
+        var blocked := absf(x - river_x) < 42.0 or absf(z) < 23.0
+        blocked = blocked or (absf(x - 520.0) < 270.0 and absf(z + 720.0) < 65.0)
+        blocked = blocked or Vector2(x + 850.0, z - 760.0).length() < 125.0
+        for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500)]:
+            if Vector2(x, z).distance_to(center) < 95.0:
+                blocked = true
+                break
+        if blocked:
+            continue
+        var s := rng.randf_range(0.65, 1.55)
+        var shrub_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.65, 1.0), s))
+        shrub_batch.set_instance_transform(shrub_count, Transform3D(shrub_basis, Vector3(x, _ground_height(x, z) + 0.45 * s, z)))
+        shrub_count += 1
+    shrub_batch.visible_instance_count = shrub_count
+    var shrub_instances := MultiMeshInstance3D.new()
+    shrub_instances.name = "BatchedShrubDetails"
+    shrub_instances.multimesh = shrub_batch
+    add_child(shrub_instances)
 
 
 func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Color) -> void:
