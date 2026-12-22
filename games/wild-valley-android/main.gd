@@ -232,15 +232,27 @@ var _loading_layer: CanvasLayer
 var _loading_label: Label
 
 func _ready() -> void:
-    _build_environment()
+    # Show a visible boot screen before creating any 3D resources.
     _show_loading_screen()
+    _set_loading_message("Starting game...")
+    print("MECRO_BOOT: _ready entered")
     await get_tree().process_frame
+    call_deferred("_start_game")
+
+func _start_game() -> void:
+    _set_loading_message("Preparing graphics...")
+    print("MECRO_BOOT: building environment")
+    _build_environment()
+    await get_tree().process_frame
+    _set_loading_message("Building the open world...")
+    print("MECRO_BOOT: building world")
     await _build_world()
     _set_loading_message("Preparing character and controls...")
     await get_tree().process_frame
     _build_player()
     _build_ui()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+    print("MECRO_BOOT: game ready")
     if _loading_layer != null:
         _loading_layer.queue_free()
         _loading_layer = null
