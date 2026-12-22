@@ -98,7 +98,7 @@ class WorldMapView extends Control:
         draw_string(font, Vector2(size.x - 165, sy + 5), "WILD VALLEY / ATLAS 01", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.73, 0.84, 0.78, 1.0))
 
 const WORLD_SIZE := 2600.0
-const TREE_COUNT := 760
+const TREE_COUNT := 180
 var player: CharacterBody3D
 var pivot: Node3D
 var camera: Camera3D
@@ -170,7 +170,7 @@ func _build_environment() -> void:
     sun = DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.25
-    sun.shadow_enabled = true
+    sun.shadow_enabled = false
     sun.directional_shadow_max_distance = 90.0
     add_child(sun)
 
@@ -197,8 +197,8 @@ func _build_world() -> void:
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
     plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-    plane.subdivide_width = 120
-    plane.subdivide_depth = 120
+    plane.subdivide_width = 32
+    plane.subdivide_depth = 32
     ground.mesh = plane
     var grass := _make_mat(Color(0.24, 0.34, 0.19))
     grass.vertex_color_use_as_albedo = false
@@ -256,8 +256,8 @@ func _add_river() -> void:
     var water_mat := _make_mat(Color(0.08, 0.34, 0.48, 0.88), 0.22)
     water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     water_mat.metallic = 0.12
-    for i in 100:
-        var z := -850.0 + i * 17.0
+    for i in 45:
+        var z := -850.0 + i * 38.0
         var x := sin(z * 0.004) * 72.0
         var water := MeshInstance3D.new()
         var mesh := BoxMesh.new()
