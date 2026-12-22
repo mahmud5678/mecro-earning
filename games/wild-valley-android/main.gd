@@ -1298,6 +1298,9 @@ func _jump() -> void:
         player.velocity.y = 6.5
 
 func _process(delta: float) -> void:
+    # World generation yields frames before the player and HUD exist.
+    if player == null or not is_instance_valid(player):
+        return
     elapsed += delta
     weather_time += delta
     if weather_time >= weather_interval:
@@ -1340,6 +1343,9 @@ func _process(delta: float) -> void:
         map_view.queue_redraw()
 
 func _physics_process(delta: float) -> void:
+    # Physics callbacks run while the asynchronous world is still loading.
+    if player == null or pivot == null or not is_instance_valid(player) or not is_instance_valid(pivot):
+        return
     var keyboard := Vector2(
         Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
         Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
