@@ -226,12 +226,56 @@ var snow_particles: GPUParticles3D
 var map_overlay: Control
 var map_view: WorldMapView
 
+var _loading_layer: CanvasLayer
+var _loading_label: Label
+
 func _ready() -> void:
     _build_environment()
-    _build_world()
+    _show_loading_screen()
+    await get_tree().process_frame
+    await _build_world()
+    _set_loading_message("Preparing character and controls...")
+    await get_tree().process_frame
     _build_player()
     _build_ui()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+    if _loading_layer != null:
+        _loading_layer.queue_free()
+        _loading_layer = null
+
+func _show_loading_screen() -> void:
+    _loading_layer = CanvasLayer.new()
+    _loading_layer.layer = 100
+    add_child(_loading_layer)
+    var panel := ColorRect.new()
+    panel.color = Color(0.025, 0.045, 0.055, 1.0)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading_layer.add_child(panel)
+    var title := Label.new()
+    title.text = "MECRO WILD VALLEY"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.position = Vector2(-300, -70)
+    title.size = Vector2(600, 58)
+    title.add_theme_font_size_override("font_size",  thirty_two())
+    title.add_theme_color_override("font_color", Color(0.82, 0.91, 0.76))
+    panel.add_child(title)
+    _loading_label = Label.new()
+    _loading_label.text = "Loading open world..."
+    _loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    _loading_label.position = Vector2(-300, 8)
+    _loading_label.size = Vector2(600, 40)
+    _loading_label.add_theme_font_size_override("font_size", 20)
+    _loading_label.add_theme_color_override("font_color", Color(0.78, 0.85, 0.88))
+    panel.add_child(_loading_label)
+
+func thirty_two() -> int:
+    return 32
+
+func _set_loading_message(message: String) -> void:
+    if _loading_label != null:
+        _loading_label.text = message
 
 func _build_environment() -> void:
     var env := WorldEnvironment.new()
@@ -446,6 +490,8 @@ func _build_world() -> void:
     ground_shape.shape = ground.mesh.create_trimesh_shape()
     ground_body.add_child(ground_shape)
     add_child(ground_body)
+    _set_loading_message("Growing forests and vegetation...")
+    await get_tree().process_frame
 
     var rng := RandomNumberGenerator.new()
     rng.seed = 87421
@@ -455,9 +501,16 @@ func _build_world() -> void:
         if Vector2(x, z).length() < 38.0 or abs(x - sin(z * 0.004) * 70.0) < 24.0:
             continue
         _add_tree(Vector3(x, _ground_height(x, z), z), rng.randf_range(0.75, 1.5), rng)
+        if i > 0 and i % 90 == 0:
+            _set_loading_message("Growing forests... %d%%" % int(float(i) / float(TREE_COUNT) * 100.0))
+            await get_tree().process_frame
 
+    _set_loading_message("Building rivers and mountain ranges...")
+    await get_tree().process_frame
     _add_river()
     _add_mountains()
+    _set_loading_message("Building villages, roads and airport...")
+    await get_tree().process_frame
     _add_settlement(Vector3(-260, 0, -210), 28, 1.0, rng)
     _add_settlement(Vector3(340, 0, 260), 34, 0.85, rng)
     _add_settlement(Vector3(520, 0, -440), 18, 0.75, rng)
@@ -475,8 +528,12 @@ func _build_world() -> void:
     _add_npcs()
     _add_landmark_signs()
 
+    _set_loading_message("Adding vehicles, people and world details...")
+    await get_tree().process_frame
     _add_world_details()
     _add_ground_cover()
+    _set_loading_message("Finishing world...")
+    await get_tree().process_frame
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
