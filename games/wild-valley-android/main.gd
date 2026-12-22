@@ -265,7 +265,11 @@ func _build_environment() -> void:
     _build_weather_particles()
 
 func _ground_height(x: float, z: float) -> float:
-    return sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
+    # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
+    var broad := sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
+    var rolling := sin(x * 0.027 + z * 0.008) * 1.25 + cos(z * 0.031 - x * 0.006) * 1.05
+    var ridge := sin((x - z) * 0.019) * 0.65
+    return broad + rolling + ridge
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -362,7 +366,7 @@ void fragment() {
 
 func _create_terrain_mesh() -> ArrayMesh:
     # 129 x 129 height-sampled grid: visible terrain and collision share the same heights.
-    const GRID := 128
+    const GRID := 256
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var uvs := PackedVector2Array()
