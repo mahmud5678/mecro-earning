@@ -536,9 +536,14 @@ func _add_river() -> void:
 
 
 func _add_mountains() -> void:
-    # A continuous northern mountain ridge, placed where the World Atlas shows it.
+    # Layered mountain ridge: shared materials keep shader compilation and draw overhead lower.
     var rng := RandomNumberGenerator.new()
     rng.seed = 122
+    var cliff_material := _make_surface_mat(Color(0.30, 0.34, 0.31), 0.16, 0.99)
+    var shoulder_material := _make_surface_mat(Color(0.34, 0.36, 0.34), 0.22, 0.99)
+    var scree_material := _make_surface_mat(Color(0.27, 0.29, 0.28), 0.34, 1.0)
+    var snow_material := _make_mat(Color(0.72, 0.78, 0.76), 0.94)
+
     for i in 46:
         var x := -1840.0 + float(i) * 80.0 + rng.randf_range(-24.0, 24.0)
         var z := -1690.0 + sin(float(i) * 0.31) * 145.0 + rng.randf_range(-45.0, 45.0)
@@ -547,24 +552,42 @@ func _add_mountains() -> void:
         var mesh := PrismMesh.new()
         mesh.size = Vector3(rng.randf_range(115.0, 205.0), h, rng.randf_range(130.0, 225.0))
         mountain.mesh = mesh
-        mountain.material_override = _make_surface_mat(Color(0.30, 0.34, 0.31), 0.16, 0.99)
+        mountain.material_override = cliff_material
         mountain.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 8.0, z)
         mountain.rotation.y = rng.randf() * TAU
         add_child(mountain)
-        # Rock shoulders and scree at the base break up the repeated prism silhouette.
-        for rock_index in 3:
+
+        # Offset rock masses soften the repeated triangular ridge silhouette.
+        for rock_index in 5:
             var shoulder := MeshInstance3D.new()
             var rock_mesh := SphereMesh.new()
-            rock_mesh.radius = rng.randf_range(13.0, 24.0)
-            rock_mesh.height = rock_mesh.radius * rng.randf_range(1.0, 1.7)
-            rock_mesh.radial_segments = 9
-            rock_mesh.rings = 6
+            rock_mesh.radius = rng.randf_range(12.0, 27.0)
+            rock_mesh.height = rock_mesh.radius * rng.randf_range(1.0, 1.75)
+            rock_mesh.radial_segments = 10
+            rock_mesh.rings = 7
             shoulder.mesh = rock_mesh
-            shoulder.material_override = _make_surface_mat(Color(0.34, 0.36, 0.34), 0.22, 0.99)
-            shoulder.position = Vector3(x + rng.randf_range(-48.0, 48.0), _ground_height(x, z) + rock_mesh.radius * 0.42, z + rng.randf_range(-48.0, 48.0))
-            shoulder.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
+            shoulder.material_override = shoulder_material if rock_index < 3 else scree_material
+            var spread := rng.randf_range(24.0, 72.0)
+            shoulder.position = Vector3(x + rng.randf_range(-spread, spread), _ground_height(x, z) + rock_mesh.radius * rng.randf_range(0.25, 0.65), z + rng.randf_range(-spread, spread))
+            shoulder.rotation = Vector3(rng.randf_range(-0.35, 0.35), rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
+            shoulder.scale = Vector3(rng.randf_range(0.85, 1.45), rng.randf_range(0.65, 1.2), rng.randf_range(0.85, 1.4))
             add_child(shoulder)
-    # A smaller rocky highland ridge behind Highland Outpost.
+
+        # Pale exposed summit stone gives the tallest peaks a distinct high-altitude profile.
+        if h > 185.0:
+            var summit := MeshInstance3D.new()
+            var summit_mesh := SphereMesh.new()
+            summit_mesh.radius = rng.randf_range(13.0, 20.0)
+            summit_mesh.height = summit_mesh.radius * 0.62
+            summit_mesh.radial_segments = 10
+            summit_mesh.rings = 6
+            summit.mesh = summit_mesh
+            summit.material_override = snow_material
+            summit.position = mountain.position + Vector3(0.0, h * 0.43, 0.0)
+            summit.scale = Vector3(1.35, 0.58, 1.1)
+            add_child(summit)
+
+    # A secondary highland chain behind Highland Outpost.
     for i in 13:
         var x := -1120.0 + float(i) * 48.0
         var z := -640.0 + sin(float(i) * 0.42) * 85.0
@@ -573,10 +596,21 @@ func _add_mountains() -> void:
         var peak_mesh := PrismMesh.new()
         peak_mesh.size = Vector3(rng.randf_range(75.0, 115.0), h, rng.randf_range(80.0, 130.0))
         peak.mesh = peak_mesh
-        peak.material_override = _make_surface_mat(Color(0.34, 0.37, 0.33), 0.13, 0.98)
+        peak.material_override = cliff_material
         peak.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 6.0, z)
         peak.rotation.y = rng.randf() * TAU
         add_child(peak)
+        for flank in 2:
+            var outcrop := MeshInstance3D.new()
+            var outcrop_mesh := SphereMesh.new()
+            outcrop_mesh.radius = rng.randf_range(10.0, 18.0)
+            outcrop_mesh.height = outcrop_mesh.radius * 1.35
+            outcrop_mesh.radial_segments = 9
+            outcrop.mesh = outcrop_mesh
+            outcrop.material_override = shoulder_material
+            outcrop.position = Vector3(x + rng.randf_range(-34.0, 34.0), _ground_height(x, z) + outcrop_mesh.radius * 0.5, z + rng.randf_range(-34.0, 34.0))
+            outcrop.rotation.y = rng.randf() * TAU
+            add_child(outcrop)
 
 func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: RandomNumberGenerator) -> void:
     for i in count:
