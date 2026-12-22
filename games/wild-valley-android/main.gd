@@ -192,22 +192,38 @@ uniform vec4 base_color : source_color = vec4(0.2, 0.3, 0.15, 1.0);
 uniform float detail_scale = 0.08;
 uniform float roughness_value = 0.88;
 varying vec3 world_pos;
+varying vec3 world_normal;
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
 }
+float noise21(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
     vec2 p = world_pos.xz * detail_scale;
-    float n1 = hash21(floor(p));
-    float n2 = hash21(floor(p * 3.7));
-    float broad = sin(p.x * 0.31 + sin(p.y * 0.19)) * 0.035;
-    float grain = (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.045 + broad;
-    ALBEDO = clamp(base_color.rgb * (1.0 + grain), vec3(0.0), vec3(1.0));
-    ROUGHNESS = clamp(roughness_value + (n2 - 0.5) * 0.08, 0.2, 1.0);
+    float broad = noise21(p * 0.22);
+    float medium = noise21(p * 1.7);
+    float fine = noise21(p * 8.0);
+    float grain = (fine - 0.5) * 0.13 + (medium - 0.5) * 0.18 + (broad - 0.5) * 0.22;
+    float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
+    vec3 natural_tint = base_color.rgb * (0.78 + broad * 0.38 + medium * 0.12);
+    vec3 soil_tint = base_color.rgb * vec3(0.63, 0.48, 0.31);
+    float soil_patches = smoothstep(0.58, 0.78, noise21(p * 0.48 + vec2(17.0, 31.0)));
+    natural_tint = mix(natural_tint, soil_tint, soil_patches * 0.24);
+    natural_tint *= 1.0 + grain;
+    natural_tint = mix(natural_tint, natural_tint * vec3(0.66, 0.68, 0.66), smoothstep(0.28, 0.78, slope) * 0.35);
+    ALBEDO = clamp(natural_tint, vec3(0.015), vec3(1.0));
+    ROUGHNESS = clamp(roughness_value + (fine - 0.5) * 0.12, 0.2, 1.0);
 }
 """
     var material := ShaderMaterial.new()
