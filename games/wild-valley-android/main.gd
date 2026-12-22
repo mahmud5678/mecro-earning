@@ -134,6 +134,7 @@ var mission_target := Vector3.ZERO
 var mission_completed := 0
 var weather_rain := false
 var weather_time := 0.0
+var manual_time_of_day := false
 var map_overlay: Control
 var map_view: WorldMapView
 
@@ -359,14 +360,14 @@ func _build_player() -> void:
         player.add_child(arm)
         limbs.append(arm)
 
+    player.position = Vector3(0, 0.2, 8)
     pivot = Node3D.new()
-    pivot.position = Vector3(0, 1.5, 0)
-    player.add_child(pivot)
+    pivot.position = player.global_position + Vector3(0, 1.5, 0)
+    add_child(pivot)
     camera = Camera3D.new()
     camera.position = Vector3(0, 3.3, 7.2)
     camera.current = true
     pivot.add_child(camera)
-    player.position = Vector3(0, 0.2, 8)
 
 func _make_limb(radius: float, height: float, color: Color) -> MeshInstance3D:
     var limb := MeshInstance3D.new()
@@ -406,6 +407,10 @@ func _build_ui() -> void:
     drive_btn.pressed.connect(_toggle_driving)
     var weather_btn := _make_button("WEATHER", Vector2(-252, -270))
     weather_btn.pressed.connect(_toggle_weather)
+    var day_btn := _make_button("DAY ☀", Vector2(-252, -360))
+    day_btn.pressed.connect(func(): _set_time_of_day(true))
+    var night_btn := _make_button("NIGHT ☾", Vector2(-132, -360))
+    night_btn.pressed.connect(func(): _set_time_of_day(false))
     var talk_btn := _make_button("TALK", Vector2(-252, -184))
     talk_btn.pressed.connect(_talk_to_nearest_npc)
     mission_label = Label.new()
@@ -561,6 +566,19 @@ func _set_player_model_visible(show_model: bool) -> void:
     for limb in limbs:
         limb.visible = show_model
 
+func _set_time_of_day(is_day: bool) -> void:
+    manual_time_of_day = true
+    var daylight := 1.0 if is_day else 0.0
+    sun.rotation_degrees = Vector3(-55.0 if is_day else 12.0, -32.0 if is_day else 145.0, 0)
+    sun.light_energy = 1.45 if is_day else 0.10
+    sun.light_color = Color(1.0, 0.96, 0.84) if is_day else Color(0.40, 0.48, 0.78)
+    sky_mat.sky_top_color = Color(0.12, 0.34, 0.58) if is_day else Color(0.012, 0.022, 0.075)
+    sky_mat.sky_horizon_color = Color(0.68, 0.78, 0.77) if is_day else Color(0.055, 0.075, 0.16)
+    game_environment.fog_light_color = Color(0.62, 0.72, 0.68) if is_day else Color(0.10, 0.13, 0.23)
+    if hint:
+        hint.text = "DAY ☀" if is_day else "NIGHT ☾"
+    vehicle_label.text = "TIME: DAY ☀" if is_day else "TIME: NIGHT ☾"
+
 func _toggle_weather() -> void:
     weather_rain = not weather_rain
     if weather_rain:
@@ -710,16 +728,17 @@ func _jump() -> void:
 
 func _process(delta: float) -> void:
     elapsed += delta
-    var phase := fposmod(elapsed / 420.0, 1.0)
-    var sun_angle := phase * TAU - PI * 0.5
-    var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
-    sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
-    sun.light_energy = 0.12 + daylight * 1.35
-    sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
-    sky_mat.sky_top_color = Color(0.015, 0.025, 0.07).lerp(Color(0.12, 0.34, 0.58), daylight)
-    sky_mat.sky_horizon_color = Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
-    if hint:
-        hint.text = "DAY" if daylight > 0.5 else "NIGHT"
+    if not manual_time_of_day:
+        var phase := fposmod(elapsed / 420.0, 1.0)
+        var sun_angle := phase * TAU - PI * 0.5
+        var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
+        sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
+        sun.light_energy = 0.12 + daylight * 1.35
+        sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
+        sky_mat.sky_top_color = Color(0.015, 0.025, 0.07).lerp(Color(0.12, 0.34, 0.58), daylight)
+        sky_mat.sky_horizon_color = Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
+        if hint:
+            hint.text = "DAY ☀" if daylight > 0.5 else "NIGHT ☾"
     _check_mission_progress()
     if map_view != null and map_overlay.visible:
         map_view.player_position = player.global_position
@@ -732,6 +751,7 @@ func _physics_process(delta: float) -> void:
     )
     var input_vec := joy_vector if joy_vector.length() > 0.05 else keyboard
     if driving:
+        pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         var steer := input_vec.x
         var throttle := -input_vec.y
         vehicle_speed = move_toward(vehicle_speed, throttle * 24.0, 16.0 * delta)
@@ -739,9 +759,10 @@ func _physics_process(delta: float) -> void:
         drive_target.position += -drive_target.global_basis.z * vehicle_speed * delta
         drive_target.position.y = _ground_height(drive_target.position.x, drive_target.position.z)
         player.global_position = drive_target.global_position
+        pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
-    var forward := -pivot.global_basis.z
-    var right := pivot.global_basis.x
+    var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+    var right := Vector3(cos(yaw), 0.0, -sin(yaw))
     var direction := (right * input_vec.x + forward * input_vec.y).normalized()
     var speed := 9.0 if running else 5.2
     if direction.length() > 0.05:
@@ -760,6 +781,7 @@ func _physics_process(delta: float) -> void:
     else:
         player.velocity.y = maxf(player.velocity.y, 0.0)
     player.move_and_slide()
+    pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
     player.position.x = clamp(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clamp(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
 
