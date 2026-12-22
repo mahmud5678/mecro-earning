@@ -360,28 +360,57 @@ void fragment() {
     return material
 
 
-func _build_world() -> void:
-    var ground_body := StaticBody3D.new()
-    ground_body.name = "GroundCollision"
-    var ground_shape := CollisionShape3D.new()
-    var box := BoxShape3D.new()
-    box.size = Vector3(WORLD_SIZE, 2.0, WORLD_SIZE)
-    ground_shape.shape = box
-    ground_shape.position.y = -1.0
-    ground_body.add_child(ground_shape)
-    add_child(ground_body)
+func _create_terrain_mesh() -> ArrayMesh:
+    # 129 x 129 height-sampled grid: visible terrain and collision share the same heights.
+    const GRID := 128
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var uvs := PackedVector2Array()
+    var indices := PackedInt32Array()
+    var half := WORLD_SIZE * 0.5
+    var step := WORLD_SIZE / float(GRID)
+    for z_index in range(GRID + 1):
+        for x_index in range(GRID + 1):
+            var x := -half + float(x_index) * step
+            var z := -half + float(z_index) * step
+            var y := _ground_height(x, z)
+            vertices.append(Vector3(x, y, z))
+            var dx := _ground_height(x - 2.0, z) - _ground_height(x + 2.0, z)
+            var dz := _ground_height(x, z - 2.0) - _ground_height(x, z + 2.0)
+            normals.append(Vector3(dx, 4.0, dz).normalized())
+            uvs.append(Vector2(float(x_index) / GRID * 18.0, float(z_index) / GRID * 18.0))
+    for z_index in GRID:
+        for x_index in GRID:
+            var a := z_index * (GRID + 1) + x_index
+            var b := a + 1
+            var c := a + GRID + 1
+            var d := c + 1
+            indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_TEX_UV] = uvs
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var terrain := ArrayMesh.new()
+    terrain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    return terrain
 
+func _build_world() -> void:
     var ground := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-    plane.subdivide_width = 32
-    plane.subdivide_depth = 32
-    ground.mesh = plane
+    ground.name = "HeightMappedTerrain"
+    ground.mesh = _create_terrain_mesh()
     var grass := _make_surface_mat(Color(0.24, 0.36, 0.17), 0.075, 0.96)
     grass.vertex_color_use_as_albedo = false
     ground.material_override = grass
-    ground.position.y = -0.05
     add_child(ground)
+
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "GroundCollision"
+    var ground_shape := CollisionShape3D.new()
+    ground_shape.shape = ground.mesh.create_trimesh_shape()
+    ground_body.add_child(ground_shape)
+    add_child(ground_body)
 
     var rng := RandomNumberGenerator.new()
     rng.seed = 87421
