@@ -67,7 +67,7 @@ class WorldMapView extends Control:
             draw_circle(sp, settlement[1] * scale, Color(0.72, 0.64, 0.43, 0.22))
             for j in 12:
                 var ha := float(j) * 2.399
-                var hp := sp + Vector2(cos(ha), sin(ha)) * settlement[1] * scale * (0.35 + float(j % 3) * 0.18)
+                var hp: Vector2 = sp + Vector2(cos(ha), sin(ha)) * float(settlement[1]) * scale * (0.35 + float(j % 3) * 0.18)
                 draw_rect(Rect2(hp - Vector2(2, 2), Vector2(4, 4)), Color(0.86, 0.79, 0.62, 0.95))
         var places := [[Vector2(-260, -210), "GREENFIELD", "VILLAGE"], [Vector2(340, 260), "RIVER TOWN", "MARKET"], [Vector2(520, -680), "AIRPORT", "RUNWAY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(760, 430), "EAST SETTLEMENT", "HOMES"], [Vector2(-820, -500), "HIGHLAND", "OUTPOST"]]
         for place in places:
