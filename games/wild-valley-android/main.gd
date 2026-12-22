@@ -134,7 +134,11 @@ var mission_target := Vector3.ZERO
 var mission_completed := 0
 var weather_rain := false
 var weather_time := 0.0
-var manual_time_of_day := false
+var weather_interval := 105.0
+var weather_rng := RandomNumberGenerator.new()
+var weather_state := 0
+var rain_particles: GPUParticles3D
+var snow_particles: GPUParticles3D
 var map_overlay: Control
 var map_view: WorldMapView
 
@@ -173,6 +177,8 @@ func _build_environment() -> void:
     sun.shadow_enabled = false
     sun.directional_shadow_max_distance = 90.0
     add_child(sun)
+    weather_rng.seed = 902102
+    _build_weather_particles()
 
 func _ground_height(x: float, z: float) -> float:
     return sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
@@ -604,12 +610,6 @@ func _build_ui() -> void:
     run_btn.button_up.connect(func(): running = false)
     var drive_btn := _make_button("DRIVE", Vector2(-132, -270))
     drive_btn.pressed.connect(_toggle_driving)
-    var weather_btn := _make_button("WEATHER", Vector2(-252, -270))
-    weather_btn.pressed.connect(_toggle_weather)
-    var day_btn := _make_button("DAY ☀", Vector2(-252, -360))
-    day_btn.pressed.connect(func(): _set_time_of_day(true))
-    var night_btn := _make_button("NIGHT ☾", Vector2(-132, -360))
-    night_btn.pressed.connect(func(): _set_time_of_day(false))
     var talk_btn := _make_button("TALK", Vector2(-252, -184))
     talk_btn.pressed.connect(_talk_to_nearest_npc)
     mission_label = Label.new()
@@ -765,30 +765,70 @@ func _set_player_model_visible(show_model: bool) -> void:
     for limb in limbs:
         limb.visible = show_model
 
-func _set_time_of_day(is_day: bool) -> void:
-    manual_time_of_day = true
-    var daylight := 1.0 if is_day else 0.0
-    sun.rotation_degrees = Vector3(-55.0 if is_day else 12.0, -32.0 if is_day else 145.0, 0)
-    sun.light_energy = 1.45 if is_day else 0.10
-    sun.light_color = Color(1.0, 0.96, 0.84) if is_day else Color(0.40, 0.48, 0.78)
-    sky_mat.sky_top_color = Color(0.12, 0.34, 0.58) if is_day else Color(0.012, 0.022, 0.075)
-    sky_mat.sky_horizon_color = Color(0.68, 0.78, 0.77) if is_day else Color(0.055, 0.075, 0.16)
-    game_environment.fog_light_color = Color(0.62, 0.72, 0.68) if is_day else Color(0.10, 0.13, 0.23)
-    if hint:
-        hint.text = "DAY ☀" if is_day else "NIGHT ☾"
-    vehicle_label.text = "TIME: DAY ☀" if is_day else "TIME: NIGHT ☾"
+func _build_weather_particles() -> void:
+    var rain_mesh := BoxMesh.new()
+    rain_mesh.size = Vector3(0.035, 0.72, 0.035)
+    var rain_mat := StandardMaterial3D.new()
+    rain_mat.albedo_color = Color(0.58, 0.72, 0.82, 0.72)
+    rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    rain_mesh.material = rain_mat
+    rain_particles = GPUParticles3D.new()
+    rain_particles.name = "AutomaticRain"
+    rain_particles.amount = 420
+    rain_particles.lifetime = 1.8
+    rain_particles.visibility_aabb = AABB(Vector3(-28, -24, -28), Vector3(56, 48, 56))
+    var rain_process := ParticleProcessMaterial.new()
+    rain_process.direction = Vector3(0.0, -1.0, 0.0)
+    rain_process.spread = 7.0
+    rain_process.initial_velocity_min = 17.0
+    rain_process.initial_velocity_max = 23.0
+    rain_process.gravity = Vector3(0.0, -9.8, 0.0)
+    rain_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    rain_process.emission_box_extents = Vector3(24.0, 12.0, 24.0)
+    rain_particles.process_material = rain_process
+    rain_particles.draw_pass_1 = rain_mesh
+    rain_particles.emitting = false
+    add_child(rain_particles)
 
-func _toggle_weather() -> void:
-    weather_rain = not weather_rain
-    if weather_rain:
-        game_environment.fog_density = 0.0032
-        game_environment.fog_light_color = Color(0.30, 0.38, 0.43)
-        sun.light_energy = 0.48
-        vehicle_label.text = "WEATHER: CLOUDY / RAIN MODE"
-    else:
-        game_environment.fog_density = 0.0015
-        game_environment.fog_light_color = Color(0.62, 0.72, 0.68)
-        vehicle_label.text = "WEATHER: CLEAR"
+    var snow_mesh := SphereMesh.new()
+    snow_mesh.radius = 0.075
+    snow_mesh.height = 0.15
+    var snow_mat := StandardMaterial3D.new()
+    snow_mat.albedo_color = Color(0.92, 0.97, 1.0, 0.94)
+    snow_mat.roughness = 0.9
+    snow_mesh.material = snow_mat
+    snow_particles = GPUParticles3D.new()
+    snow_particles.name = "AutomaticSnow"
+    snow_particles.amount = 240
+    snow_particles.lifetime = 5.5
+    snow_particles.visibility_aabb = AABB(Vector3(-28, -24, -28), Vector3(56, 48, 56))
+    var snow_process := ParticleProcessMaterial.new()
+    snow_process.direction = Vector3(-0.12, -1.0, 0.08)
+    snow_process.spread = 18.0
+    snow_process.initial_velocity_min = 1.0
+    snow_process.initial_velocity_max = 2.4
+    snow_process.gravity = Vector3(0.0, -0.65, 0.0)
+    snow_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    snow_process.emission_box_extents = Vector3(22.0, 12.0, 22.0)
+    snow_particles.process_material = snow_process
+    snow_particles.draw_pass_1 = snow_mesh
+    snow_particles.emitting = false
+    add_child(snow_particles)
+
+func _set_automatic_weather(state: int) -> void:
+    weather_state = state
+    rain_particles.emitting = state == 1
+    snow_particles.emitting = state == 2
+    match state:
+        0:
+            game_environment.fog_density = 0.0015
+            game_environment.fog_light_color = Color(0.62, 0.72, 0.68)
+        1:
+            game_environment.fog_density = 0.0030
+            game_environment.fog_light_color = Color(0.34, 0.43, 0.50)
+        2:
+            game_environment.fog_density = 0.0024
+            game_environment.fog_light_color = Color(0.70, 0.78, 0.86)
 
 func _add_npcs() -> void:
     _create_npc(Vector3(0, 0, 18), "Guide")
@@ -927,17 +967,41 @@ func _jump() -> void:
 
 func _process(delta: float) -> void:
     elapsed += delta
-    if not manual_time_of_day:
-        var phase := fposmod(elapsed / 420.0, 1.0)
-        var sun_angle := phase * TAU - PI * 0.5
-        var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
-        sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
-        sun.light_energy = 0.12 + daylight * 1.35
-        sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
-        sky_mat.sky_top_color = Color(0.015, 0.025, 0.07).lerp(Color(0.12, 0.34, 0.58), daylight)
-        sky_mat.sky_horizon_color = Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
-        if hint:
-            hint.text = "DAY ☀" if daylight > 0.5 else "NIGHT ☾"
+    weather_time += delta
+    if weather_time >= weather_interval:
+        weather_time = 0.0
+        var next_state := weather_rng.randi_range(0, 2)
+        if next_state == weather_state:
+            next_state = (next_state + 1 + weather_rng.randi_range(0, 1)) % 3
+        _set_automatic_weather(next_state)
+        weather_interval = weather_rng.randf_range(75.0, 145.0)
+
+    # A complete automatic day/night cycle takes seven in-game minutes.
+    var phase := fposmod(elapsed / 420.0, 1.0)
+    var sun_angle := phase * TAU - PI * 0.5
+    var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
+    sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
+    var weather_light := 0.62 if weather_state == 1 else (0.82 if weather_state == 2 else 1.0)
+    sun.light_energy = (0.12 + daylight * 1.35) * weather_light
+    sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
+    var sky_top := Color(0.015, 0.025, 0.07).lerp(Color(0.12, 0.34, 0.58), daylight)
+    var sky_horizon := Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
+    if weather_state == 1:
+        sky_top = sky_top.lerp(Color(0.22, 0.27, 0.32), 0.48)
+        sky_horizon = sky_horizon.lerp(Color(0.40, 0.46, 0.49), 0.42)
+    elif weather_state == 2:
+        sky_top = sky_top.lerp(Color(0.58, 0.68, 0.78), 0.38)
+        sky_horizon = sky_horizon.lerp(Color(0.78, 0.84, 0.90), 0.42)
+    sky_mat.sky_top_color = sky_top
+    sky_mat.sky_horizon_color = sky_horizon
+    if rain_particles:
+        rain_particles.global_position = player.global_position + Vector3(0, 12, 0)
+    if snow_particles:
+        snow_particles.global_position = player.global_position + Vector3(0, 12, 0)
+    if hint:
+        var time_text := "DAY ☀" if daylight > 0.5 else "NIGHT ☾"
+        var weather_text := ["CLEAR", "RAIN", "SNOW"][weather_state]
+        hint.text = time_text + "  •  " + weather_text
     _check_mission_progress()
     if map_view != null and map_overlay.visible:
         map_view.player_position = player.global_position
