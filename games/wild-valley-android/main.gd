@@ -345,6 +345,37 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
         roof.position = house.position + Vector3(0, h * 0.62, 0)
         add_child(roof)
 
+        # Front entrance, frame and windows make each settlement feel less like blockout geometry.
+        var door := MeshInstance3D.new()
+        var door_mesh := BoxMesh.new()
+        door_mesh.size = Vector3(maxf(0.9, w * 0.13), h * 0.52, 0.12)
+        door.mesh = door_mesh
+        door.material_override = _make_surface_mat(Color(0.22, 0.12, 0.07), 0.55, 0.9)
+        door.position = house.position + Vector3(0, -h * 0.22, d * 0.505)
+        add_child(door)
+
+        for side in [-1.0, 1.0]:
+            var window := MeshInstance3D.new()
+            var window_mesh := BoxMesh.new()
+            window_mesh.size = Vector3(w * 0.19, h * 0.22, 0.10)
+            window.mesh = window_mesh
+            var glass := StandardMaterial3D.new()
+            glass.albedo_color = Color(0.12, 0.34, 0.43, 0.88)
+            glass.metallic = 0.12
+            glass.roughness = 0.22
+            glass.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+            window.material_override = glass
+            window.position = house.position + Vector3(side * w * 0.29, h * 0.12, d * 0.505)
+            add_child(window)
+
+            var sill := MeshInstance3D.new()
+            var sill_mesh := BoxMesh.new()
+            sill_mesh.size = Vector3(w * 0.23, 0.10, 0.22)
+            sill.mesh = sill_mesh
+            sill.material_override = _make_mat(Color(0.72, 0.66, 0.52))
+            sill.position = window.position + Vector3(0, -h * 0.14, 0.02)
+            add_child(sill)
+
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
