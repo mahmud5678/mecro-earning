@@ -394,7 +394,11 @@ func _build_world() -> void:
     _add_settlement(Vector3(-570, 0, 470), 16, 0.7, rng)
     _add_settlement(Vector3(760, 0, 430), 24, 0.82, rng)
     _add_settlement(Vector3(-820, 0, -500), 22, 0.78, rng)
+    # Two additional atlas settlements now exist in the 3D world as well.
+    _add_settlement(Vector3(-1450, 0, 1350), 26, 0.88, rng)
+    _add_settlement(Vector3(1280, 0, 980), 20, 0.82, rng)
     _add_roads()
+    _add_farm_fields()
     _add_airport()
     _add_harbor()
     _add_showcase_vehicles()
@@ -427,40 +431,52 @@ func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) ->
         add_child(crown)
 
 func _add_river() -> void:
+    # Full-length winding river follows the atlas from the north coast to the south.
     var water_mat := _make_water_material()
-    for i in 45:
-        var z := -850.0 + i * 38.0
-        var x := sin(z * 0.004) * 72.0
+    for i in 108:
+        var z := -2050.0 + i * 38.0
+        var x := sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0
         var water := MeshInstance3D.new()
         var mesh := PlaneMesh.new()
-        mesh.size = Vector2(36.0, 43.0)
+        mesh.size = Vector2(38.0, 43.0)
         mesh.subdivide_width = 8
         mesh.subdivide_depth = 10
         water.mesh = mesh
         water.material_override = water_mat
         water.position = Vector3(x, _ground_height(x, z) + 0.20, z)
-        water.rotation.y = cos(z * 0.004) * 0.25
+        water.rotation.y = atan2(0.0028 * 205.0 * cos(z * 0.0028) + 0.006 * 45.0 * cos(z * 0.006), 1.0)
         add_child(water)
 
 
 func _add_mountains() -> void:
+    # A continuous northern mountain ridge, placed where the World Atlas shows it.
     var rng := RandomNumberGenerator.new()
     rng.seed = 122
-    for ring in 2:
-        for i in 22:
-            var a := TAU * float(i) / 22.0 + ring * 0.12
-            var radius := 760.0 + ring * 95.0 + rng.randf_range(-30, 30)
-            var h := rng.randf_range(75, 180)
-            var mountain := MeshInstance3D.new()
-            var mesh := PrismMesh.new()
-            mesh.size = Vector3(rng.randf_range(80, 150), h, rng.randf_range(80, 150))
-            mountain.mesh = mesh
-            mountain.material_override = _make_surface_mat(Color(0.31, 0.35, 0.31), 0.11, 0.98)
-            var x := cos(a) * radius
-            var z := sin(a) * radius
-            mountain.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 8, z)
-            mountain.rotation.y = rng.randf() * TAU
-            add_child(mountain)
+    for i in 46:
+        var x := -1840.0 + float(i) * 80.0 + rng.randf_range(-24.0, 24.0)
+        var z := -1690.0 + sin(float(i) * 0.31) * 145.0 + rng.randf_range(-45.0, 45.0)
+        var h := rng.randf_range(95.0, 225.0)
+        var mountain := MeshInstance3D.new()
+        var mesh := PrismMesh.new()
+        mesh.size = Vector3(rng.randf_range(95.0, 175.0), h, rng.randf_range(105.0, 190.0))
+        mountain.mesh = mesh
+        mountain.material_override = _make_surface_mat(Color(0.31, 0.35, 0.31), 0.11, 0.98)
+        mountain.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 8.0, z)
+        mountain.rotation.y = rng.randf() * TAU
+        add_child(mountain)
+    # A smaller rocky highland ridge behind Highland Outpost.
+    for i in 13:
+        var x := -1120.0 + float(i) * 48.0
+        var z := -640.0 + sin(float(i) * 0.42) * 85.0
+        var h := rng.randf_range(65.0, 125.0)
+        var peak := MeshInstance3D.new()
+        var peak_mesh := PrismMesh.new()
+        peak_mesh.size = Vector3(rng.randf_range(75.0, 115.0), h, rng.randf_range(80.0, 130.0))
+        peak.mesh = peak_mesh
+        peak.material_override = _make_surface_mat(Color(0.34, 0.37, 0.33), 0.13, 0.98)
+        peak.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 6.0, z)
+        peak.rotation.y = rng.randf() * TAU
+        add_child(peak)
 
 func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: RandomNumberGenerator) -> void:
     for i in count:
@@ -1313,11 +1329,53 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
 
 func _add_roads() -> void:
     var asphalt := Color(0.105, 0.12, 0.115)
-    _add_road_segment(Vector3(-900, 0, 0), Vector3(900, 0, 0), 15.0, asphalt)
-    _add_road_segment(Vector3(-260, 0, -210), Vector3(340, 0, 260), 11.0, asphalt)
-    _add_road_segment(Vector3(340, 0, 260), Vector3(760, 0, 430), 10.0, asphalt)
-    _add_road_segment(Vector3(520, 0, -440), Vector3(500, 0, -680), 10.0, asphalt)
-    _add_road_segment(Vector3(-570, 0, 470), Vector3(-820, 0, -500), 9.0, asphalt)
+    # Main cross-island highway and all branches match the atlas coordinates.
+    var routes := [
+        [Vector3(-2050, 0, 80), Vector3(-1250, 0, 10), Vector3(-500, 0, -40), Vector3(250, 0, 0), Vector3(1050, 0, 240), Vector3(1900, 0, 540)],
+        [Vector3(-260, 0, -210), Vector3(340, 0, 260), Vector3(760, 0, 430)],
+        [Vector3(520, 0, -440), Vector3(500, 0, -680), Vector3(650, 0, -1120)],
+        [Vector3(-570, 0, 470), Vector3(-820, 0, -500), Vector3(-1080, 0, -1320)],
+        [Vector3(-850, 0, 760), Vector3(-570, 0, 470), Vector3(100, 0, 650)],
+        [Vector3(-1450, 0, 1350), Vector3(-850, 0, 760), Vector3(-260, 0, -210)],
+        [Vector3(760, 0, 430), Vector3(1280, 0, 980), Vector3(1720, 0, 1550)],
+        [Vector3(-820, 0, -500), Vector3(-1450, 0, -850), Vector3(-1780, 0, -1500)]
+    ]
+    for route in routes:
+        for j in range(1, route.size()):
+            var width := 14.0 if route == routes[0] else 9.0
+            _add_road_segment(route[j - 1], route[j], width, asphalt)
+
+func _add_farm_fields() -> void:
+    # Eastern Farms: long crop rows, field boundaries and a small farm cluster.
+    var soil := _make_surface_mat(Color(0.39, 0.30, 0.16), 0.19, 0.98)
+    var crop := _make_mat(Color(0.31, 0.43, 0.16), 0.96)
+    for field in 5:
+        var field_root := Node3D.new()
+        field_root.position = Vector3(1280.0 + float(field % 2) * 115.0, 0.0, 980.0 + float(field / 2) * 105.0)
+        add_child(field_root)
+        var plot := MeshInstance3D.new()
+        var plot_mesh := PlaneMesh.new()
+        plot_mesh.size = Vector2(82.0, 64.0)
+        plot.mesh = plot_mesh
+        plot.material_override = soil
+        plot.position.y = _ground_height(field_root.position.x, field_root.position.z) + 0.06
+        field_root.add_child(plot)
+        for row in 9:
+            var crop_row := MeshInstance3D.new()
+            var row_mesh := BoxMesh.new()
+            row_mesh.size = Vector3(0.42, 0.24, 55.0)
+            crop_row.mesh = row_mesh
+            crop_row.material_override = crop
+            crop_row.position = Vector3(-32.0 + float(row) * 8.0, plot.position.y + 0.18, 0.0)
+            field_root.add_child(crop_row)
+        for side in [-1.0, 1.0]:
+            var boundary := MeshInstance3D.new()
+            var boundary_mesh := BoxMesh.new()
+            boundary_mesh.size = Vector3(88.0, 0.35, 1.0)
+            boundary.mesh = boundary_mesh
+            boundary.material_override = _make_mat(Color(0.25, 0.22, 0.14))
+            boundary.position = Vector3(0.0, plot.position.y + 0.15, side * 33.0)
+            field_root.add_child(boundary)
 
 func _add_airport() -> void:
     var runway := MeshInstance3D.new()
