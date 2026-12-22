@@ -10,6 +10,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     container:
       image: barichello/godot-ci:4.4.1
     steps:
@@ -17,26 +18,36 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure Android build environment
+        timeout-minutes: 8
         run: |
           apt-get update
-          apt-get install -y openjdk-17-jdk
+          apt-get install -y openjdk-17-jdk curl unzip
           echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Install Godot Android export templates
-        working-directory: games/wild-valley-android
+      - name: Install Godot export templates
+        timeout-minutes: 6
         run: |
-          godot --headless --editor --path . --install-android-build-template
-          mkdir -p build
+          set -eux
+          GODOT_VERSION="4.4.1"
+          mkdir -p /tmp/godot-templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 240             "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"             -o /tmp/godot-templates/templates.tpz
+          unzip -q /tmp/godot-templates/templates.tpz -d /tmp/godot-templates/unpacked
+          cp -a /tmp/godot-templates/unpacked/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+          mkdir -p games/wild-valley-android/build
 
       - name: Build debug APK
+        timeout-minutes: 8
         working-directory: games/wild-valley-android
         run: |
+          set -eux
           godot --headless --path . --editor --quit
           godot --headless --path . --export-debug "Android" build/mecro-wild-valley-debug.apk
+          test -s build/mecro-wild-valley-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
