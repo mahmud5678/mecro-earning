@@ -264,6 +264,8 @@ func _build_world() -> void:
     _add_npcs()
     _add_landmark_signs()
 
+    _add_world_details()
+
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
     var cm := CylinderMesh.new()
@@ -849,6 +851,94 @@ func _physics_process(delta: float) -> void:
     pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
     player.position.x = clamp(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clamp(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+
+
+
+func _add_world_details() -> void:
+    # A raised bridge connects both banks where the main road crosses the river.
+    var bridge_y := _ground_height(0.0, 0.0) + 0.72
+    var deck := MeshInstance3D.new()
+    var deck_mesh := BoxMesh.new()
+    deck_mesh.size = Vector3(76.0, 1.0, 17.0)
+    deck.mesh = deck_mesh
+    deck.material_override = _make_surface_mat(Color(0.22, 0.24, 0.23), 0.38, 0.82)
+    deck.position = Vector3(0.0, bridge_y, 0.0)
+    add_child(deck)
+    for side in [-1.0, 1.0]:
+        var rail := MeshInstance3D.new()
+        var rail_mesh := BoxMesh.new()
+        rail_mesh.size = Vector3(76.0, 1.15, 0.32)
+        rail.mesh = rail_mesh
+        rail.material_override = _make_mat(Color(0.42, 0.45, 0.43), 0.62)
+        rail.position = Vector3(0.0, bridge_y + 1.05, side * 8.15)
+        add_child(rail)
+        for x in range(-34, 35, 8):
+            var post := MeshInstance3D.new()
+            var post_mesh := BoxMesh.new()
+            post_mesh.size = Vector3(0.38, 1.35, 0.38)
+            post.mesh = post_mesh
+            post.material_override = _make_mat(Color(0.28, 0.30, 0.29), 0.72)
+            post.position = Vector3(float(x), bridge_y + 0.9, side * 8.15)
+            add_child(post)
+    for x in [-27.0, -9.0, 9.0, 27.0]:
+        var pier := MeshInstance3D.new()
+        var pier_mesh := BoxMesh.new()
+        pier_mesh.size = Vector3(3.0, 5.0, 3.0)
+        pier.mesh = pier_mesh
+        pier.material_override = _make_mat(Color(0.35, 0.37, 0.34), 0.94)
+        pier.position = Vector3(x, bridge_y - 3.0, 0.0)
+        add_child(pier)
+
+    # Low-poly-count roadside lamps add scale and night-time navigation.
+    for x in range(-840, 841, 120):
+        if absf(float(x)) < 100.0:
+            continue
+        var pole := MeshInstance3D.new()
+        var pole_mesh := CylinderMesh.new()
+        pole_mesh.top_radius = 0.12
+        pole_mesh.bottom_radius = 0.17
+        pole_mesh.height = 7.5
+        pole.mesh = pole_mesh
+        pole.material_override = _make_mat(Color(0.16, 0.18, 0.17), 0.7)
+        pole.position = Vector3(float(x), _ground_height(float(x), 18.0) + 3.75, 18.0)
+        add_child(pole)
+        var arm := MeshInstance3D.new()
+        var arm_mesh := BoxMesh.new()
+        arm_mesh.size = Vector3(2.2, 0.16, 0.16)
+        arm.mesh = arm_mesh
+        arm.material_override = _make_mat(Color(0.18, 0.20, 0.19), 0.65)
+        arm.position = pole.position + Vector3(0.85, 3.45, 0.0)
+        add_child(arm)
+        var lamp := MeshInstance3D.new()
+        var lamp_mesh := BoxMesh.new()
+        lamp_mesh.size = Vector3(0.9, 0.22, 0.55)
+        lamp.mesh = lamp_mesh
+        var lamp_mat := StandardMaterial3D.new()
+        lamp_mat.albedo_color = Color(1.0, 0.82, 0.48)
+        lamp_mat.emission_enabled = true
+        lamp_mat.emission = Color(1.0, 0.58, 0.22)
+        lamp_mat.emission_energy_multiplier = 1.4
+        lamp.material_override = lamp_mat
+        lamp.position = arm.position + Vector3(0.85, -0.12, 0.0)
+        add_child(lamp)
+
+    # Rock clusters break up the flat river banks and mountain approaches.
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 42017
+    for i in 110:
+        var z := rng.randf_range(-820.0, 820.0)
+        var bank_x := sin(z * 0.004) * 72.0
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var x := bank_x + side * rng.randf_range(20.0, 42.0)
+        var rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = rng.randf_range(0.7, 2.1)
+        rock_mesh.height = rock_mesh.radius * rng.randf_range(0.65, 1.25)
+        rock.mesh = rock_mesh
+        rock.material_override = _make_mat([Color(0.34, 0.37, 0.34), Color(0.43, 0.42, 0.36), Color(0.27, 0.31, 0.30)][i % 3], 0.98)
+        rock.position = Vector3(x, _ground_height(x, z) + rock_mesh.radius * 0.45, z)
+        rock.scale = Vector3(rng.randf_range(0.8, 1.6), 0.65, rng.randf_range(0.8, 1.4))
+        add_child(rock)
 
 
 func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Color) -> void:
