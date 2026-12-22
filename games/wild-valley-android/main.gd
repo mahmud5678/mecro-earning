@@ -2,10 +2,11 @@ extends Node3D
 
 class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
-    const MAP_SIZE := 2600.0
+    const MAP_SIZE := 1000.0
+const WORLD_SCALE := 1000.0 / 2600.0
 
     func _map_point(x: float, z: float, center: Vector2, scale: float) -> Vector2:
-        return center + Vector2(x, -z) * scale
+        return center + Vector2(x, -z) * WORLD_SCALE * scale
 
     func _draw() -> void:
         var side := minf(size.x - 34.0, size.y - 34.0)
@@ -91,10 +92,10 @@ class WorldMapView extends Control:
         draw_colored_polygon(PackedVector2Array([dot + Vector2(0, -13), dot + Vector2(9, 9), dot + Vector2(-9, 9)]), Color(1.0, 0.24, 0.18, 1.0))
         draw_string(font, dot + Vector2(13, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
         var sy := size.y - 18.0
-        draw_line(Vector2(18, sy), Vector2(78, sy), Color(0.93, 0.90, 0.74, 1.0), 2.0)
+        draw_line(Vector2(18, sy), Vector2(168, sy), Color(0.93, 0.90, 0.74, 1.0), 2.0)
         draw_line(Vector2(18, sy - 4), Vector2(18, sy + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
-        draw_line(Vector2(78, sy - 4), Vector2(78, sy + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
-        draw_string(font, Vector2(86, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.88, 0.94, 0.87, 1.0))
+        draw_line(Vector2(168, sy - 4), Vector2(168, sy + 4), Color(0.93, 0.90, 0.74, 1.0), 2.0)
+        draw_string(font, Vector2(176, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.88, 0.94, 0.87, 1.0))
         draw_string(font, Vector2(size.x - 165, sy + 5), "WILD VALLEY / ATLAS 01", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.73, 0.84, 0.78, 1.0))
 
 const WORLD_SIZE := 2600.0
@@ -139,6 +140,7 @@ var map_overlay: Control
 var map_view: WorldMapView
 
 func _ready() -> void:
+    scale = Vector3.ONE * WORLD_SCALE
     _build_environment()
     _build_world()
     _build_player()
@@ -438,6 +440,7 @@ func _build_player() -> void:
     collision.position.y = 0.93
     player.add_child(collision)
     add_child(player)
+    player.scale = Vector3.ONE / WORLD_SCALE
 
     var skin := _make_mat(Color(0.68, 0.46, 0.32), 0.78)
     var shirt := _make_mat(Color(0.055, 0.20, 0.27), 0.82)
@@ -692,7 +695,7 @@ func _toggle_map() -> void:
     joy_touch = -1
     look_touch = -1
     if map_overlay.visible:
-        map_view.player_position = player.global_position
+        map_view.player_position = player.position
         map_view.queue_redraw()
 
 func _make_button(text_value: String, offset: Vector2) -> Button:
