@@ -305,25 +305,35 @@ void vertex() {
 }
 void fragment() {
     vec2 p = world_pos.xz * detail_scale;
-    float macro = noise21(p * 0.075);
-    float broad = noise21(p * 0.31);
-    float medium = noise21(p * 2.4);
-    float fine = noise21(p * 13.0);
-    float micro = noise21(p * 39.0);
-    float grain = (fine - 0.5) * 0.12 + (micro - 0.5) * 0.055;
+    float macro = noise21(p * 0.055);
+    float broad = noise21(p * 0.22);
+    float medium = noise21(p * 1.7);
+    float fine = noise21(p * 9.0);
+    float grain = noise21(p * 27.0);
+    float grit = noise21(p * 61.0);
     float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
-    float dry_patch = smoothstep(0.53, 0.76, noise21(p * 0.19 + vec2(17.0, 31.0)));
-    float pebble_mask = smoothstep(0.70, 0.91, noise21(p * 21.0 + vec2(8.0, 4.0)));
-    vec3 soil_tint = base_color.rgb * vec3(0.72, 0.56, 0.37);
-    vec3 moss_tint = base_color.rgb * vec3(0.76, 1.12, 0.68);
-    vec3 natural_tint = base_color.rgb * (0.70 + macro * 0.30 + broad * 0.28 + medium * 0.10);
-    natural_tint = mix(natural_tint, soil_tint, dry_patch * 0.30);
-    natural_tint = mix(natural_tint, moss_tint, (1.0 - dry_patch) * smoothstep(0.48, 0.78, macro) * 0.13);
-    natural_tint *= 1.0 + grain;
-    natural_tint = mix(natural_tint, natural_tint * vec3(0.60, 0.63, 0.64), smoothstep(0.22, 0.78, slope) * 0.48);
-    natural_tint = mix(natural_tint, natural_tint * vec3(0.72, 0.73, 0.70), pebble_mask * smoothstep(0.18, 0.62, slope) * 0.24);
-    ALBEDO = clamp(natural_tint, vec3(0.015), vec3(1.0));
-    ROUGHNESS = clamp(roughness_value + (fine - 0.5) * 0.10 + pebble_mask * 0.06, 0.2, 1.0);
+    float moisture = noise21(p * 0.13 + vec2(41.0, 9.0));
+    float dry_patch = smoothstep(0.48, 0.77, noise21(p * 0.16 + vec2(17.0, 31.0)));
+    float stone_pattern = noise21(p * 4.2 + vec2(7.0, 19.0));
+    float rock_mask = smoothstep(0.30, 0.72, slope + (stone_pattern - 0.5) * 0.38);
+    rock_mask = max(rock_mask, smoothstep(0.73, 0.91, noise21(p * 0.31 + vec2(5.0, 22.0))) * 0.34);
+    vec3 grass_dark = base_color.rgb * vec3(0.58, 0.78, 0.43);
+    vec3 grass_light = base_color.rgb * vec3(1.10, 1.18, 0.78);
+    vec3 soil_tint = base_color.rgb * vec3(0.76, 0.57, 0.38);
+    vec3 rock_tint = base_color.rgb * vec3(0.72, 0.75, 0.77);
+    vec3 grass_tint = mix(grass_dark, grass_light, broad * 0.62 + medium * 0.18);
+    grass_tint = mix(grass_tint, soil_tint, dry_patch * 0.48);
+    grass_tint *= 0.88 + macro * 0.22 + (fine - 0.5) * 0.12;
+    vec3 rock_color = rock_tint * (0.70 + stone_pattern * 0.38 + grain * 0.12);
+    rock_color *= 1.0 - smoothstep(0.55, 0.95, grit) * 0.12;
+    vec3 natural_tint = mix(grass_tint, rock_color, rock_mask);
+    float damp = (1.0 - dry_patch) * smoothstep(0.58, 0.9, moisture);
+    natural_tint = mix(natural_tint, natural_tint * vec3(0.78, 0.91, 0.84), damp * 0.22);
+    float fine_grain = (grain - 0.5) * 0.07 + (grit - 0.5) * 0.035;
+    natural_tint *= 1.0 + fine_grain;
+    ALBEDO = clamp(natural_tint, vec3(0.018), vec3(0.92));
+    ROUGHNESS = clamp(mix(roughness_value, 0.99, rock_mask * 0.55) + (fine - 0.5) * 0.08, 0.2, 1.0);
+    AO = 0.88 + broad * 0.10;
 }
 """
     var material := ShaderMaterial.new()
