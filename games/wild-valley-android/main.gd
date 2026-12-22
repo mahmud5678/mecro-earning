@@ -183,6 +183,40 @@ func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     m.roughness = roughness
     return m
 
+func _make_surface_mat(base: Color, detail_scale: float, roughness := 0.88) -> ShaderMaterial:
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec4 base_color : source_color = vec4(0.2, 0.3, 0.15, 1.0);
+uniform float detail_scale = 0.08;
+uniform float roughness_value = 0.88;
+varying vec3 world_pos;
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    vec2 p = world_pos.xz * detail_scale;
+    float n1 = hash21(floor(p));
+    float n2 = hash21(floor(p * 3.7));
+    float broad = sin(p.x * 0.31 + sin(p.y * 0.19)) * 0.035;
+    float grain = (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.045 + broad;
+    ALBEDO = clamp(base_color.rgb * (1.0 + grain), vec3(0.0), vec3(1.0));
+    ROUGHNESS = clamp(roughness_value + (n2 - 0.5) * 0.08, 0.2, 1.0);
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("base_color", base)
+    material.set_shader_parameter("detail_scale", detail_scale)
+    material.set_shader_parameter("roughness_value", roughness)
+    return material
+
 func _build_world() -> void:
     var ground_body := StaticBody3D.new()
     ground_body.name = "GroundCollision"
@@ -200,7 +234,7 @@ func _build_world() -> void:
     plane.subdivide_width = 32
     plane.subdivide_depth = 32
     ground.mesh = plane
-    var grass := _make_mat(Color(0.24, 0.34, 0.19))
+    var grass := _make_surface_mat(Color(0.24, 0.36, 0.17), 0.075, 0.96)
     grass.vertex_color_use_as_albedo = false
     ground.material_override = grass
     ground.position.y = -0.05
@@ -237,7 +271,7 @@ func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) ->
     cm.bottom_radius = 0.38 * scale_factor
     cm.height = 3.4 * scale_factor
     trunk.mesh = cm
-    trunk.material_override = _make_mat(Color(0.25, 0.16, 0.09))
+    trunk.material_override = _make_surface_mat(Color(0.25, 0.16, 0.09), 0.42, 0.98)
     trunk.position = pos + Vector3(0, 1.7 * scale_factor, 0)
     add_child(trunk)
     for j in 3:
@@ -280,7 +314,7 @@ func _add_mountains() -> void:
             var mesh := PrismMesh.new()
             mesh.size = Vector3(rng.randf_range(80, 150), h, rng.randf_range(80, 150))
             mountain.mesh = mesh
-            mountain.material_override = _make_mat(Color(0.29, 0.34, 0.30))
+            mountain.material_override = _make_surface_mat(Color(0.31, 0.35, 0.31), 0.11, 0.98)
             var x := cos(a) * radius
             var z := sin(a) * radius
             mountain.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 8, z)
@@ -300,14 +334,14 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
         var body := BoxMesh.new()
         body.size = Vector3(w, h, d)
         house.mesh = body
-        house.material_override = _make_mat([Color(0.55,0.48,0.36), Color(0.58,0.58,0.49), Color(0.43,0.51,0.48)][i % 3])
+        house.material_override = _make_surface_mat([Color(0.55,0.48,0.36), Color(0.58,0.58,0.49), Color(0.43,0.51,0.48)][i % 3], 0.28, 0.92)
         house.position = Vector3(x, _ground_height(x, z) + h * 0.5, z)
         add_child(house)
         var roof := MeshInstance3D.new()
         var roof_mesh := PrismMesh.new()
         roof_mesh.size = Vector3(w * 1.2, h * 0.45, d * 1.2)
         roof.mesh = roof_mesh
-        roof.material_override = _make_mat(Color(0.24, 0.20, 0.17))
+        roof.material_override = _make_surface_mat(Color(0.29, 0.20, 0.15), 0.32, 0.94)
         roof.position = house.position + Vector3(0, h * 0.62, 0)
         add_child(roof)
 
@@ -793,7 +827,7 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
     var mesh := BoxMesh.new()
     mesh.size = Vector3(width, 0.22, length)
     road.mesh = mesh
-    road.material_override = _make_mat(color, 0.98)
+    road.material_override = _make_surface_mat(color, 0.22, 0.98)
     road.position = Vector3(mid.x, _ground_height(mid.x, mid.z) + 0.08, mid.z)
     road.rotation.y = atan2(finish.x - start.x, finish.z - start.z)
     add_child(road)
