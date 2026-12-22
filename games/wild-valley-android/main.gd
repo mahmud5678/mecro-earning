@@ -258,6 +258,11 @@ func _start_game() -> void:
         _loading_layer = null
 
 func _show_loading_screen() -> void:
+    # Prefer the scene-authored boot UI. It renders even if game startup code fails.
+    if has_node("BootLayer/BootBackground/BootMessage"):
+        _loading_layer = get_node("BootLayer") as CanvasLayer
+        _loading_label = get_node("BootLayer/BootBackground/BootMessage") as Label
+        return
     _loading_layer = CanvasLayer.new()
     _loading_layer.layer = 100
     add_child(_loading_layer)
