@@ -301,19 +301,25 @@ void vertex() {
 }
 void fragment() {
     vec2 p = world_pos.xz * detail_scale;
-    float broad = noise21(p * 0.22);
-    float medium = noise21(p * 1.7);
-    float fine = noise21(p * 8.0);
-    float grain = (fine - 0.5) * 0.13 + (medium - 0.5) * 0.18 + (broad - 0.5) * 0.22;
+    float macro = noise21(p * 0.075);
+    float broad = noise21(p * 0.31);
+    float medium = noise21(p * 2.4);
+    float fine = noise21(p * 13.0);
+    float micro = noise21(p * 39.0);
+    float grain = (fine - 0.5) * 0.12 + (micro - 0.5) * 0.055;
     float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
-    vec3 natural_tint = base_color.rgb * (0.78 + broad * 0.38 + medium * 0.12);
-    vec3 soil_tint = base_color.rgb * vec3(0.63, 0.48, 0.31);
-    float soil_patches = smoothstep(0.58, 0.78, noise21(p * 0.48 + vec2(17.0, 31.0)));
-    natural_tint = mix(natural_tint, soil_tint, soil_patches * 0.24);
+    float dry_patch = smoothstep(0.53, 0.76, noise21(p * 0.19 + vec2(17.0, 31.0)));
+    float pebble_mask = smoothstep(0.70, 0.91, noise21(p * 21.0 + vec2(8.0, 4.0)));
+    vec3 soil_tint = base_color.rgb * vec3(0.72, 0.56, 0.37);
+    vec3 moss_tint = base_color.rgb * vec3(0.76, 1.12, 0.68);
+    vec3 natural_tint = base_color.rgb * (0.70 + macro * 0.30 + broad * 0.28 + medium * 0.10);
+    natural_tint = mix(natural_tint, soil_tint, dry_patch * 0.30);
+    natural_tint = mix(natural_tint, moss_tint, (1.0 - dry_patch) * smoothstep(0.48, 0.78, macro) * 0.13);
     natural_tint *= 1.0 + grain;
-    natural_tint = mix(natural_tint, natural_tint * vec3(0.66, 0.68, 0.66), smoothstep(0.28, 0.78, slope) * 0.35);
+    natural_tint = mix(natural_tint, natural_tint * vec3(0.60, 0.63, 0.64), smoothstep(0.22, 0.78, slope) * 0.48);
+    natural_tint = mix(natural_tint, natural_tint * vec3(0.72, 0.73, 0.70), pebble_mask * smoothstep(0.18, 0.62, slope) * 0.24);
     ALBEDO = clamp(natural_tint, vec3(0.015), vec3(1.0));
-    ROUGHNESS = clamp(roughness_value + (fine - 0.5) * 0.12, 0.2, 1.0);
+    ROUGHNESS = clamp(roughness_value + (fine - 0.5) * 0.10 + pebble_mask * 0.06, 0.2, 1.0);
 }
 """
     var material := ShaderMaterial.new()
@@ -411,23 +417,27 @@ func _build_world() -> void:
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
     var cm := CylinderMesh.new()
-    cm.top_radius = 0.22 * scale_factor
-    cm.bottom_radius = 0.38 * scale_factor
-    cm.height = 3.4 * scale_factor
+    cm.top_radius = 0.16 * scale_factor
+    cm.bottom_radius = 0.42 * scale_factor
+    cm.height = 4.2 * scale_factor
+    cm.radial_segments = 9
     trunk.mesh = cm
-    trunk.material_override = _make_surface_mat(Color(0.25, 0.16, 0.09), 0.42, 0.98)
-    trunk.position = pos + Vector3(0, 1.7 * scale_factor, 0)
+    trunk.material_override = _make_surface_mat(Color(0.22, 0.135, 0.075), 0.55, 0.98)
+    trunk.position = pos + Vector3(0, 2.1 * scale_factor, 0)
     add_child(trunk)
-    for j in 3:
+    var shades := [Color(0.075, 0.20, 0.095), Color(0.10, 0.27, 0.12), Color(0.15, 0.33, 0.15), Color(0.22, 0.39, 0.18)]
+    # Overlapping irregular foliage masses create a fuller, less toy-like canopy.
+    for j in 5:
         var crown := MeshInstance3D.new()
         var sm := SphereMesh.new()
-        sm.radius = (1.7 - j * 0.25) * scale_factor
-        sm.height = sm.radius * 1.8
+        sm.radius = rng.randf_range(1.25, 1.85) * scale_factor
+        sm.height = sm.radius * rng.randf_range(1.45, 1.9)
+        sm.radial_segments = 12
+        sm.rings = 8
         crown.mesh = sm
-        var shades := [Color(0.10, 0.25, 0.12), Color(0.14, 0.32, 0.15), Color(0.20, 0.39, 0.18)]
-        crown.material_override = _make_mat(shades[rng.randi_range(0, 2)])
-        crown.position = pos + Vector3(rng.randf_range(-0.25, 0.25), (3.0 + j * 0.85) * scale_factor, rng.randf_range(-0.2, 0.2))
-        crown.scale = Vector3(1.0, 1.15, 1.0)
+        crown.material_override = _make_surface_mat(shades[rng.randi_range(0, shades.size() - 1)], 0.34, 0.96)
+        crown.position = pos + Vector3(rng.randf_range(-1.0, 1.0) * scale_factor, rng.randf_range(3.4, 5.4) * scale_factor, rng.randf_range(-1.0, 1.0) * scale_factor)
+        crown.scale = Vector3(rng.randf_range(0.85, 1.2), rng.randf_range(0.9, 1.25), rng.randf_range(0.85, 1.2))
         add_child(crown)
 
 func _add_river() -> void:
@@ -458,12 +468,25 @@ func _add_mountains() -> void:
         var h := rng.randf_range(95.0, 225.0)
         var mountain := MeshInstance3D.new()
         var mesh := PrismMesh.new()
-        mesh.size = Vector3(rng.randf_range(95.0, 175.0), h, rng.randf_range(105.0, 190.0))
+        mesh.size = Vector3(rng.randf_range(115.0, 205.0), h, rng.randf_range(130.0, 225.0))
         mountain.mesh = mesh
-        mountain.material_override = _make_surface_mat(Color(0.31, 0.35, 0.31), 0.11, 0.98)
+        mountain.material_override = _make_surface_mat(Color(0.30, 0.34, 0.31), 0.16, 0.99)
         mountain.position = Vector3(x, _ground_height(x, z) + h * 0.5 - 8.0, z)
         mountain.rotation.y = rng.randf() * TAU
         add_child(mountain)
+        # Rock shoulders and scree at the base break up the repeated prism silhouette.
+        for rock_index in 3:
+            var shoulder := MeshInstance3D.new()
+            var rock_mesh := SphereMesh.new()
+            rock_mesh.radius = rng.randf_range(13.0, 24.0)
+            rock_mesh.height = rock_mesh.radius * rng.randf_range(1.0, 1.7)
+            rock_mesh.radial_segments = 9
+            rock_mesh.rings = 6
+            shoulder.mesh = rock_mesh
+            shoulder.material_override = _make_surface_mat(Color(0.34, 0.36, 0.34), 0.22, 0.99)
+            shoulder.position = Vector3(x + rng.randf_range(-48.0, 48.0), _ground_height(x, z) + rock_mesh.radius * 0.42, z + rng.randf_range(-48.0, 48.0))
+            shoulder.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
+            add_child(shoulder)
     # A smaller rocky highland ridge behind Highland Outpost.
     for i in 13:
         var x := -1120.0 + float(i) * 48.0
@@ -494,13 +517,30 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
         house.material_override = _make_surface_mat([Color(0.55,0.48,0.36), Color(0.58,0.58,0.49), Color(0.43,0.51,0.48)][i % 3], 0.28, 0.92)
         house.position = Vector3(x, _ground_height(x, z) + h * 0.5, z)
         add_child(house)
+        var foundation := MeshInstance3D.new()
+        var foundation_mesh := BoxMesh.new()
+        foundation_mesh.size = Vector3(w * 1.08, 0.42 * scale_factor, d * 1.08)
+        foundation.mesh = foundation_mesh
+        foundation.material_override = _make_surface_mat(Color(0.30, 0.29, 0.25), 0.38, 0.98)
+        foundation.position = house.position + Vector3(0, -h * 0.48, 0)
+        add_child(foundation)
+
         var roof := MeshInstance3D.new()
         var roof_mesh := PrismMesh.new()
-        roof_mesh.size = Vector3(w * 1.2, h * 0.45, d * 1.2)
+        roof_mesh.size = Vector3(w * 1.28, h * 0.52, d * 1.28)
         roof.mesh = roof_mesh
-        roof.material_override = _make_surface_mat(Color(0.29, 0.20, 0.15), 0.32, 0.94)
+        roof.material_override = _make_surface_mat([Color(0.25, 0.15, 0.11), Color(0.32, 0.20, 0.14), Color(0.20, 0.23, 0.22)][i % 3], 0.42, 0.96)
         roof.position = house.position + Vector3(0, h * 0.62, 0)
         add_child(roof)
+
+        # A small chimney, fascia edge and wall trim add recognizable house detail.
+        var chimney := MeshInstance3D.new()
+        var chimney_mesh := BoxMesh.new()
+        chimney_mesh.size = Vector3(maxf(0.8, w * 0.11), h * 0.48, maxf(0.8, d * 0.12))
+        chimney.mesh = chimney_mesh
+        chimney.material_override = _make_surface_mat(Color(0.31, 0.25, 0.21), 0.48, 0.97)
+        chimney.position = house.position + Vector3(w * 0.30, h * 0.84, -d * 0.22)
+        add_child(chimney)
 
         # Front entrance, frame and windows make each settlement feel less like blockout geometry.
         var door := MeshInstance3D.new()
