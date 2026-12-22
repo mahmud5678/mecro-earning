@@ -280,9 +280,12 @@ func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     m.roughness = roughness
     return m
 
+var _surface_shader_cache: Shader
+
 func _make_surface_mat(base: Color, detail_scale: float, roughness := 0.88) -> ShaderMaterial:
-    var shader := Shader.new()
-    shader.code = """
+    if _surface_shader_cache == null:
+        _surface_shader_cache = Shader.new()
+        _surface_shader_cache.code = """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 base_color : source_color = vec4(0.2, 0.3, 0.15, 1.0);
@@ -340,7 +343,7 @@ void fragment() {
 }
 """
     var material := ShaderMaterial.new()
-    material.shader = shader
+    material.shader = _surface_shader_cache
     material.set_shader_parameter("base_color", base)
     material.set_shader_parameter("detail_scale", detail_scale)
     material.set_shader_parameter("roughness_value", roughness)
