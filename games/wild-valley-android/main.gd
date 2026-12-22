@@ -217,6 +217,37 @@ void fragment() {
     material.set_shader_parameter("roughness_value", roughness)
     return material
 
+
+func _make_water_material() -> ShaderMaterial:
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
+uniform vec3 deep_color : source_color = vec3(0.025, 0.20, 0.29);
+uniform vec3 shallow_color : source_color = vec3(0.08, 0.43, 0.52);
+varying vec3 world_position;
+void vertex() {
+    vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    VERTEX.y += sin(p.x * 0.19 + TIME * 1.15) * 0.055 + cos(p.z * 0.14 - TIME * 0.82) * 0.045;
+    world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    float a = sin(world_position.x * 0.22 + world_position.z * 0.11 + TIME * 1.2);
+    float b = cos(world_position.z * 0.31 - world_position.x * 0.08 - TIME * 0.85);
+    float ripples = 0.5 + 0.25 * a + 0.25 * b;
+    float foam = smoothstep(0.91, 0.99, abs(sin(world_position.x * 0.42 + world_position.z * 0.27 + TIME * 0.7)));
+    ALBEDO = mix(deep_color, shallow_color, ripples * 0.72);
+    ALBEDO = mix(ALBEDO, vec3(0.58, 0.78, 0.76), foam * 0.16);
+    ROUGHNESS = 0.19;
+    METALLIC = 0.16;
+    SPECULAR = 0.82;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    return material
+
+
 func _build_world() -> void:
     var ground_body := StaticBody3D.new()
     ground_body.name = "GroundCollision"
@@ -289,20 +320,21 @@ func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) ->
         add_child(crown)
 
 func _add_river() -> void:
-    var water_mat := _make_mat(Color(0.08, 0.34, 0.48, 0.88), 0.22)
-    water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    water_mat.metallic = 0.12
+    var water_mat := _make_water_material()
     for i in 45:
         var z := -850.0 + i * 38.0
         var x := sin(z * 0.004) * 72.0
         var water := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(28, 0.18, 18)
+        var mesh := PlaneMesh.new()
+        mesh.size = Vector2(36.0, 43.0)
+        mesh.subdivide_width = 8
+        mesh.subdivide_depth = 10
         water.mesh = mesh
         water.material_override = water_mat
-        water.position = Vector3(x, _ground_height(x, z) + 0.15, z)
+        water.position = Vector3(x, _ground_height(x, z) + 0.20, z)
         water.rotation.y = cos(z * 0.004) * 0.25
         add_child(water)
+
 
 func _add_mountains() -> void:
     var rng := RandomNumberGenerator.new()
@@ -1048,11 +1080,13 @@ func _add_airplane(pos: Vector3) -> void:
 
 func _add_harbor() -> void:
     var water := MeshInstance3D.new()
-    var wm := BoxMesh.new()
-    wm.size = Vector3(300, 0.5, 180)
+    var wm := PlaneMesh.new()
+    wm.size = Vector2(300, 180)
+    wm.subdivide_width = 48
+    wm.subdivide_depth = 32
     water.mesh = wm
-    water.material_override = _make_mat(Color(0.035, 0.25, 0.36, 0.92), 0.18)
-    water.position = Vector3(-850, -0.2, 760)
+    water.material_override = _make_water_material()
+    water.position = Vector3(-850, -0.42, 760)
     add_child(water)
     var dock := MeshInstance3D.new()
     var dm := BoxMesh.new()
