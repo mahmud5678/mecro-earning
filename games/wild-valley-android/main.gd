@@ -352,24 +352,39 @@ func _make_water_material() -> ShaderMaterial:
     shader.code = """
 shader_type spatial;
 render_mode depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
-uniform vec3 deep_color : source_color = vec3(0.025, 0.20, 0.29);
-uniform vec3 shallow_color : source_color = vec3(0.08, 0.43, 0.52);
+uniform vec3 deep_color : source_color = vec3(0.018, 0.13, 0.22);
+uniform vec3 shallow_color : source_color = vec3(0.075, 0.39, 0.48);
 varying vec3 world_position;
 void vertex() {
     vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    VERTEX.y += sin(p.x * 0.19 + TIME * 1.15) * 0.055 + cos(p.z * 0.14 - TIME * 0.82) * 0.045;
+    float wave_a = sin(p.x * 0.105 + p.z * 0.075 + TIME * 0.82);
+    float wave_b = cos(p.z * 0.17 - p.x * 0.045 - TIME * 1.12);
+    float wave_c = sin((p.x + p.z) * 0.24 + TIME * 1.55);
+    VERTEX.y += wave_a * 0.075 + wave_b * 0.038 + wave_c * 0.012;
     world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-    float a = sin(world_position.x * 0.22 + world_position.z * 0.11 + TIME * 1.2);
-    float b = cos(world_position.z * 0.31 - world_position.x * 0.08 - TIME * 0.85);
-    float ripples = 0.5 + 0.25 * a + 0.25 * b;
-    float foam = smoothstep(0.91, 0.99, abs(sin(world_position.x * 0.42 + world_position.z * 0.27 + TIME * 0.7)));
-    ALBEDO = mix(deep_color, shallow_color, ripples * 0.72);
-    ALBEDO = mix(ALBEDO, vec3(0.58, 0.78, 0.76), foam * 0.16);
-    ROUGHNESS = 0.19;
-    METALLIC = 0.16;
-    SPECULAR = 0.82;
+    vec2 p = world_position.xz;
+    float long_wave = sin(p.x * 0.12 + p.y * 0.07 + TIME * 0.8);
+    float cross_wave = cos(p.y * 0.19 - p.x * 0.055 - TIME * 1.05);
+    float fine_wave = sin((p.x - p.y) * 0.34 + TIME * 1.65);
+    float ripple = 0.5 + long_wave * 0.23 + cross_wave * 0.19 + fine_wave * 0.08;
+    float crest = smoothstep(0.72, 0.94, ripple);
+    float shore_shimmer = smoothstep(0.82, 0.99, sin(p.x * 0.31 + p.y * 0.23 + TIME * 0.72) * 0.5 + 0.5);
+    vec3 water_color = mix(deep_color, shallow_color, clamp(ripple * 0.86, 0.0, 1.0));
+    water_color = mix(water_color, vec3(0.48, 0.72, 0.72), crest * 0.13);
+    water_color = mix(water_color, vec3(0.72, 0.84, 0.80), shore_shimmer * 0.08);
+    float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float fresnel = pow(1.0 - facing, 3.0);
+    ALBEDO = water_color + vec3(0.025, 0.055, 0.065) * fresnel;
+    NORMAL_MAP = normalize(vec3(
+        cos(p.x * 0.12 + TIME * 0.8) * 0.18 + sin((p.x - p.y) * 0.34 + TIME) * 0.07,
+        1.0,
+        sin(p.y * 0.19 - TIME) * 0.16 + cos((p.x + p.y) * 0.22) * 0.06
+    ));
+    ROUGHNESS = mix(0.26, 0.12, fresnel);
+    METALLIC = 0.08;
+    SPECULAR = 0.92;
 }
 """
     var material := ShaderMaterial.new()
