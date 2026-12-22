@@ -205,6 +205,8 @@ var hint: Label
 var limbs: Array[Node3D] = []
 var drive_target: Node3D
 var driving := false
+var fly_mode := false
+var fly_vertical := 0.0
 var vehicle_speed := 0.0
 var vehicle_label: Label
 var world_environment: WorldEnvironment
@@ -923,6 +925,14 @@ func _build_ui() -> void:
     drive_btn.pressed.connect(_toggle_driving)
     var talk_btn := _make_button("TALK", Vector2(-252, -184))
     talk_btn.pressed.connect(_talk_to_nearest_npc)
+    var fly_btn := _make_button("FLY: OFF", Vector2(-252, -270))
+    fly_btn.pressed.connect(_toggle_fly)
+    var fly_up_btn := _make_button("UP", Vector2(-372, -184))
+    fly_up_btn.button_down.connect(func(): fly_vertical = 1.0)
+    fly_up_btn.button_up.connect(func(): fly_vertical = 0.0)
+    var fly_down_btn := _make_button("DOWN", Vector2(-372, -92))
+    fly_down_btn.button_down.connect(func(): fly_vertical = -1.0)
+    fly_down_btn.button_up.connect(func(): fly_vertical = 0.0)
     mission_label = Label.new()
     mission_label.text = "MISSION: Find a person in a town and talk to them"
     mission_label.position = Vector2(20, 76)
@@ -994,6 +1004,17 @@ func _build_map_overlay(layer: CanvasLayer) -> void:
     legend.add_theme_font_size_override("font_size", 12)
     legend.add_theme_color_override("font_color", Color(0.88, 0.93, 0.86))
     map_overlay.add_child(legend)
+
+func _toggle_fly() -> void:
+    fly_mode = not fly_mode
+    fly_vertical = 0.0
+    if fly_mode:
+        driving = false
+        vehicle_speed = 0.0
+        player.velocity = Vector3.ZERO
+        vehicle_label.text = "FLY MODE ON  •  UP/DOWN buttons change altitude"
+    else:
+        vehicle_label.text = "FLY MODE OFF  •  Walk or use DRIVE"
 
 func _toggle_map() -> void:
     if map_overlay == null:
@@ -1324,6 +1345,18 @@ func _physics_process(delta: float) -> void:
         Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
     )
     var input_vec := joy_vector if joy_vector.length() > 0.05 else keyboard
+    if fly_mode:
+        var fly_forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+        var fly_right := Vector3(cos(yaw), 0.0, -sin(yaw))
+        var fly_direction := (fly_right * input_vec.x + fly_forward * input_vec.y).normalized()
+        var fly_speed := 32.0 if running else 18.0
+        player.velocity = Vector3.ZERO
+        player.global_position += (fly_direction * fly_speed + Vector3.UP * fly_vertical * fly_speed) * delta
+        player.global_position.x = clamp(player.global_position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+        player.global_position.z = clamp(player.global_position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+        player.global_position.y = clamp(player.global_position.y, 2.0, 850.0)
+        pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
+        return
     if driving:
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         var steer := input_vec.x
