@@ -498,9 +498,16 @@ func _build_world() -> void:
     var ground := MeshInstance3D.new()
     ground.name = "HeightMappedTerrain"
     ground.mesh = _create_terrain_mesh()
-    var grass := _make_surface_mat(Color(0.24, 0.36, 0.17), 0.075, 0.96)
-    grass.vertex_color_use_as_albedo = false
-    ground.material_override = grass
+    # Use a native mobile-safe material for the main terrain.
+    # The procedural detail shader can fail on some GLES3/Adreno driver combinations,
+    # which leaves the entire island invisible while the sky and HUD still render.
+    var terrain_material := StandardMaterial3D.new()
+    terrain_material.albedo_color = Color(0.25, 0.39, 0.19, 1.0)
+    terrain_material.roughness = 1.0
+    terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    terrain_material.vertex_color_use_as_albedo = false
+    ground.material_override = terrain_material
+    ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(ground)
 
     var ground_body := StaticBody3D.new()
@@ -901,8 +908,9 @@ func _build_player() -> void:
     pivot.position = player.global_position + Vector3(0, 1.5, 0)
     add_child(pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 3.0, 7.0)
+    camera.position = Vector3(0, 2.8, 6.5)
     camera.rotation.x = -0.48
+    camera.far = 6000.0
     camera.current = true
     pivot.add_child(camera)
 
