@@ -190,7 +190,7 @@ var sun: DirectionalLight3D
 var sky_mat: ProceduralSkyMaterial
 var elapsed := 0.0
 var yaw := 0.0
-var pitch := -0.18
+var pitch := -0.48
 var move_input := Vector2.ZERO
 var joy_touch := -1
 var look_touch := -1
@@ -841,10 +841,11 @@ func _build_player() -> void:
 
         var ear := MeshInstance3D.new()
         var ear_mesh := SphereMesh.new()
-        ear_mesh.radius = 0.065
+        ear_mesh.radius = 0.042
         ear.mesh = ear_mesh
         ear.material_override = skin
-        ear.position = Vector3(side * 0.225, 2.015, 0)
+        ear.position = Vector3(side * 0.205, 2.015, -0.005)
+        ear.scale = Vector3(0.72, 0.82, 0.48)
         player.add_child(ear)
 
     var nose := MeshInstance3D.new()
@@ -895,12 +896,13 @@ func _build_player() -> void:
     backpack.position = Vector3(0, 1.31, 0.29)
     player.add_child(backpack)
 
-    player.position = Vector3(0, 0.2, 8)
+    player.position = Vector3(0, _ground_height(0.0, 8.0) + 0.18, 8.0)
     pivot = Node3D.new()
     pivot.position = player.global_position + Vector3(0, 1.5, 0)
     add_child(pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 3.3, 7.2)
+    camera.position = Vector3(0, 3.0, 7.0)
+    camera.rotation.x = -0.48
     camera.current = true
     pivot.add_child(camera)
 
