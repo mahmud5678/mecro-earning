@@ -902,7 +902,7 @@ func _build_player() -> void:
     add_child(pivot)
     camera = Camera3D.new()
     camera.position = Vector3(0, 3.0, 7.0)
-    camera.rotation.x = -0.48
+    camera.rotation.x = 0.48
     camera.current = true
     pivot.add_child(camera)
 
@@ -1097,11 +1097,11 @@ func _input(event: InputEvent) -> void:
             _update_joystick(event.position)
         elif event.index == look_touch:
             yaw -= event.relative.x * 0.006
-            pitch = clamp(pitch - event.relative.y * 0.004, -0.75, 0.22)
+            pitch = clamp(pitch - event.relative.y * 0.004, -0.75, 0.65)
             pivot.rotation = Vector3(pitch, yaw, 0)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         yaw -= event.relative.x * 0.006
-        pitch = clamp(pitch - event.relative.y * 0.004, -0.75, 0.22)
+        pitch = clamp(pitch - event.relative.y * 0.004, -0.75, 0.65)
         pivot.rotation = Vector3(pitch, yaw, 0)
 
 func _update_joystick(pos: Vector2) -> void:
