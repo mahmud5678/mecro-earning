@@ -363,8 +363,9 @@ function navigate(view) {
       throw new Error(data?.error || 'No signed URL returned');
     }
 
+    // Confirm the authenticated signer works without opening an unfiltered offerwall.
     result.textContent =
-      'Backend connection successful. Signed link was not opened.';
+      'Backend connection successful. Live offers are paused until age-appropriate offer filtering and reward verification are confirmed.';
   } catch (error) {
     result.textContent =
       'Connection test failed: ' + (error.message || 'Unknown error');
