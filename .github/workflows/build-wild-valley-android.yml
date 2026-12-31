@@ -26,6 +26,19 @@ jobs:
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "https://mint.gg/free-3d-models/download/anime-man-character.glb" -o games/wild-valley-android/assets/characters/anime-man-character.glb
           test -s games/wild-valley-android/assets/characters/anime-man-character.glb
           test "$(dd if=games/wild-valley-android/assets/characters/anime-man-character.glb bs=1 count=4 2>/dev/null)" = "glTF"
+          # Optional free animated version of the same CC0 anime character (16 motion clips).
+          # Keep the static model as a safe fallback if the provider changes its response.
+          if curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "https://mint.gg/api/moving-packs/free/anime-man-character" -o games/wild-valley-android/assets/characters/anime-man-character-animated.glb; then
+            if [ "$(dd if=games/wild-valley-android/assets/characters/anime-man-character-animated.glb bs=1 count=4 2>/dev/null)" = "glTF" ]; then
+              echo "Animated CC0 anime character downloaded."
+            else
+              echo "Animated character endpoint did not return a GLB; using static fallback."
+              rm -f games/wild-valley-android/assets/characters/anime-man-character-animated.glb
+            fi
+          else
+            echo "Animated character unavailable; using static fallback."
+            rm -f games/wild-valley-android/assets/characters/anime-man-character-animated.glb
+          fi
           mkdir -p games/wild-valley-android/assets/environment
           base="https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models"
           for model in tree1.glb tree2.glb tree3.glb bush.glb b_small.glb b_medium.glb b_large.glb plane.glb; do
