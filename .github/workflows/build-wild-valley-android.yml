@@ -44,7 +44,7 @@ jobs:
           # Realistic CC0 airport architecture, ground-service vehicles and airliner.
           mkdir -p games/wild-valley-android/assets/airport
           airport_base="https://mint.gg/free-3d-models/download"
-          for model in airport-terminal-building airport-control-tower airport-jet-bridge airport-shuttle-bus airport-passenger-stairs-truck commercial-passenger-airliner; do
+          for model in airport-terminal-building airport-control-tower airport-jet-bridge airport-shuttle-bus airport-passenger-stairs-truck aircraft-hangar commercial-passenger-airliner; do
             curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$airport_base/$model.glb" -o "games/wild-valley-android/assets/airport/$model.glb"
             test -s "games/wild-valley-android/assets/airport/$model.glb"
             test "$(dd if="games/wild-valley-android/assets/airport/$model.glb" bs=1 count=4 2>/dev/null)" = "glTF"
