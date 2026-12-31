@@ -62,10 +62,16 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -d "$ANDROID_HOME/platforms/android-34"
           test -d "$ANDROID_HOME/build-tools/34.0.0"
-          # First editor launch creates settings using the exported SDK environment variables.
+          # Initialize Godot's user config directory, then write the Android SDK paths explicitly.
           godot --headless --path . --editor --quit
-          grep -F 'export/android/java_sdk_path' "$HOME/.config/godot/editor_settings-4.tres"
-          grep -F 'export/android/android_sdk_path' "$HOME/.config/godot/editor_settings-4.tres"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          test -s "$HOME/.config/godot/editor_settings-4.tres"
           godot --headless --path . --verbose --export-debug "Android" build/mecro-wild-valley-debug.apk
           test -s build/mecro-wild-valley-debug.apk
 
