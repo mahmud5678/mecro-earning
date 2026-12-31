@@ -635,40 +635,63 @@ func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) ->
         crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.88, 1.3), rng.randf_range(0.82, 1.22))
         add_child(crown)
 
-func _add_river() -> void:
-    # Full-length winding river follows a carved channel in the terrain.
-    var water_mat := _make_water_material()
-    for i in 108:
-        var z := -2050.0 + i * 38.0
-        var x := _river_center_x(z)
-        var water := MeshInstance3D.new()
-        var mesh := PlaneMesh.new()
-        mesh.size = Vector2(42.0, 42.0)
-        mesh.subdivide_width = 8
-        mesh.subdivide_depth = 10
-        water.mesh = mesh
-        water.material_override = water_mat
-        water.position = Vector3(x, _ground_height(x, z) + 0.32, z)
-        var tangent_x := 0.0028 * 205.0 * cos(z * 0.0028) + 0.006 * 45.0 * cos(z * 0.006)
-        water.rotation.y = atan2(tangent_x, 1.0)
-        add_child(water)
+func _create_water_ribbon(centerline: PackedVector3Array, half_width: float, height_offset: float) -> ArrayMesh:
+    # One continuous strip avoids visible seams between many overlapping water tiles.
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var uvs := PackedVector2Array()
+    var indices := PackedInt32Array()
+    for i in centerline.size():
+        var previous := centerline[maxi(0, i - 1)]
+        var following := centerline[mini(centerline.size() - 1, i + 1)]
+        var tangent := Vector2(following.x - previous.x, following.z - previous.z).normalized()
+        var side := Vector2(-tangent.y, tangent.x)
+        var center := centerline[i]
+        for edge in [-1.0, 1.0]:
+            var xz := Vector2(center.x, center.z) + side * half_width * edge
+            vertices.append(Vector3(xz.x, _ground_height(xz.x, xz.y) + height_offset, xz.y))
+            normals.append(Vector3.UP)
+            uvs.append(Vector2(float(i) * 0.12, (edge + 1.0) * 0.5))
+        if i < centerline.size() - 1:
+            var a := i * 2
+            var b := a + 1
+            var c := a + 2
+            var d := a + 3
+            indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_TEX_UV] = uvs
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var ribbon := ArrayMesh.new()
+    ribbon.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    return ribbon
 
-    # A narrower tributary shown on the world atlas also exists in the 3D world.
-    for i in 76:
-        var tributary_z := 1000.0 - float(i) * 24.0
-        var tributary_x := _tributary_center_x(tributary_z)
-        var stream := MeshInstance3D.new()
-        var stream_mesh := PlaneMesh.new()
-        stream_mesh.size = Vector2(18.0, 27.0)
-        stream_mesh.subdivide_width = 4
-        stream_mesh.subdivide_depth = 6
-        stream.mesh = stream_mesh
-        stream.material_override = water_mat
-        stream.position = Vector3(tributary_x, _ground_height(tributary_x, tributary_z) + 0.22, tributary_z)
-        var tributary_index := float(i)
-        var tributary_tangent := -(11.0 + 5.4 * cos(tributary_index * 0.12)) / 24.0
-        stream.rotation.y = atan2(tributary_tangent, 1.0)
-        add_child(stream)
+
+func _add_river() -> void:
+    # Dense centerline sampling creates smooth, continuous water through bends.
+    var water_mat := _make_water_material()
+    var main_line := PackedVector3Array()
+    for i in range(411):
+        var z := -2050.0 + float(i) * 10.0
+        main_line.append(Vector3(_river_center_x(z), 0.0, z))
+    var main_water := MeshInstance3D.new()
+    main_water.name = "ContinuousMainRiver"
+    main_water.mesh = _create_water_ribbon(main_line, 21.0, 0.32)
+    main_water.material_override = water_mat
+    add_child(main_water)
+
+    # The tributary uses the same continuous-ribbon method, without tile gaps.
+    var tributary_line := PackedVector3Array()
+    for i in range(181):
+        var z := 1000.0 - float(i) * 10.0
+        tributary_line.append(Vector3(_tributary_center_x(z), 0.0, z))
+    var tributary_water := MeshInstance3D.new()
+    tributary_water.name = "ContinuousTributary"
+    tributary_water.mesh = _create_water_ribbon(tributary_line, 9.0, 0.22)
+    tributary_water.material_override = water_mat
+    add_child(tributary_water)
 
 
 func _add_mountains() -> void:
