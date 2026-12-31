@@ -684,49 +684,112 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
     await _add_imported_environment_trees(rng)
 
 
+func _collect_tree_mesh_parts(node: Node, parent_transform: Transform3D, parts: Array) -> void:
+    var accumulated := parent_transform
+    if node is Node3D:
+        accumulated = parent_transform * (node as Node3D).transform
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            parts.append({
+                "mesh": mesh_instance.mesh,
+                "local_transform": accumulated,
+                "material_override": mesh_instance.material_override
+            })
+    for child in node.get_children():
+        _collect_tree_mesh_parts(child, accumulated, parts)
+
+
 func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
-    # Real CC0 GLB trees from Quaternius, bundled into the APK by the build workflow.
-    var tree_scenes: Array[PackedScene] = []
-    for asset_path in [
+    # Three real CC0 GLB tree assets are converted into MultiMesh batches.
+    # This joins the imported meshes into the world while keeping draw-call cost low.
+    var asset_paths := [
         "res://assets/environment/tree1.glb",
         "res://assets/environment/tree2.glb",
         "res://assets/environment/tree3.glb"
-    ]:
+    ]
+    var variant_parts: Array = []
+    var variant_batches: Array = []
+    var variant_counts: Array = []
+    for asset_path in asset_paths:
         var resource := load(asset_path)
-        if resource is PackedScene:
-            tree_scenes.append(resource as PackedScene)
-    if tree_scenes.is_empty():
-        push_warning("MECRO_ASSET: environment tree GLBs unavailable; keeping batched fallback forest")
+        if not resource is PackedScene:
+            continue
+        var source_tree := (resource as PackedScene).instantiate()
+        var parts: Array = []
+        _collect_tree_mesh_parts(source_tree, Transform3D.IDENTITY, parts)
+        source_tree.free()
+        if parts.is_empty():
+            continue
+        var batches: Array = []
+        var counts: Array = []
+        for part in parts:
+            var batch := MultiMesh.new()
+            batch.transform_format = MultiMesh.TRANSFORM_3D
+            batch.mesh = part["mesh"] as Mesh
+            batch.instance_count = 1000
+            batches.append(batch)
+            counts.append(0)
+        variant_parts.append(parts)
+        variant_batches.append(batches)
+        variant_counts.append(counts)
+
+    if variant_batches.is_empty():
+        push_warning("MECRO_ASSET: imported CC0 tree meshes unavailable; keeping batched fallback forest")
         return
 
     var placed := 0
     var attempts := 0
-    while placed < 72 and attempts < 360:
+    while placed < 1000 and attempts < 5000:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var blocked := absf(x - _river_center_x(z)) < 48.0
         blocked = blocked or absf(x - _tributary_center_x(z)) < 34.0
         blocked = blocked or absf(z) < 28.0
+        blocked = blocked or (absf(x - 520.0) < 330.0 and absf(z + 720.0) < 120.0)
         for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500), Vector2(-1450, 1350), Vector2(1280, 980)]:
-            if Vector2(x, z).distance_to(center) < 135.0:
+            if Vector2(x, z).distance_to(center) < 150.0:
                 blocked = true
                 break
         if blocked:
             continue
-        var tree := tree_scenes[rng.randi_range(0, tree_scenes.size() - 1)].instantiate()
-        if tree is Node3D:
-            var tree_node := tree as Node3D
-            tree_node.name = "ImportedCC0Tree_%03d" % placed
-            var tree_scale := rng.randf_range(3.0, 5.0)
-            tree_node.scale = Vector3.ONE * tree_scale
-            tree_node.position = Vector3(x, _ground_height(x, z), z)
-            tree_node.rotation.y = rng.randf_range(0.0, TAU)
-            add_child(tree_node)
-            placed += 1
-        if placed > 0 and placed % 18 == 0:
-            _set_loading_message("Placing real 3D trees... %d / 72" % placed)
+
+        var variant_index := rng.randi_range(0, variant_batches.size() - 1)
+        var tree_scale := rng.randf_range(2.8, 4.8)
+        var tree_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * tree_scale)
+        var tree_transform := Transform3D(tree_basis, Vector3(x, _ground_height(x, z), z))
+        var parts: Array = variant_parts[variant_index]
+        var batches: Array = variant_batches[variant_index]
+        var counts: Array = variant_counts[variant_index]
+        for part_index in parts.size():
+            var part_transform: Transform3D = tree_transform * (parts[part_index]["local_transform"] as Transform3D)
+            var batch := batches[part_index] as MultiMesh
+            batch.set_instance_transform(counts[part_index], part_transform)
+            counts[part_index] += 1
+        variant_counts[variant_index] = counts
+        placed += 1
+        if placed % 100 == 0:
+            _set_loading_message("Joining CC0 3D tree assets... %d / 1000" % placed)
             await get_tree().process_frame
+
+    for variant_index in variant_batches.size():
+        var parts: Array = variant_parts[variant_index]
+        var batches: Array = variant_batches[variant_index]
+        var counts: Array = variant_counts[variant_index]
+        for part_index in batches.size():
+            var batch := batches[part_index] as MultiMesh
+            batch.instance_count = counts[part_index]
+            if counts[part_index] <= 0:
+                continue
+            var model_batch := MultiMeshInstance3D.new()
+            model_batch.name = "ImportedCC0TreeVariant%dPart%d" % [variant_index + 1, part_index + 1]
+            model_batch.multimesh = batch
+            var override_material = parts[part_index]["material_override"]
+            if override_material is Material:
+                model_batch.material_override = override_material
+            add_child(model_batch)
+    print("MECRO_ASSET: joined %d imported CC0 tree placements into MultiMesh batches" % placed)
 
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
