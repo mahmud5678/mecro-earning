@@ -1371,18 +1371,21 @@ func _build_player() -> void:
             player_asset.name = "ImportedAnimeRealisticCharacter"
             player_asset.position = Vector3.ZERO
             player_asset.scale = Vector3.ONE
+            player_asset.scale = Vector3.ONE * 0.95
             player.add_child(player_asset)
             player_animation_player = _find_character_animation_player(player_asset)
-            for generated_part in player.get_children():
-                if generated_part is MeshInstance3D:
-                    generated_part.visible = false
-            for generated_limb in limbs:
-                generated_limb.visible = false
             if player_animation_player != null:
+                for generated_part in player.get_children():
+                    if generated_part is MeshInstance3D:
+                        generated_part.visible = false
+                for generated_limb in limbs:
+                    generated_limb.visible = false
+                print("MECRO_ASSET: imported animated CC0 anime character; clips=", player_animation_player.get_animation_list())
                 _play_character_animation("idle")
-                print("MECRO_ASSET: imported animated CC0 anime character")
             else:
-                print("MECRO_ASSET: imported static CC0 anime character; animation asset unavailable")
+                # A static GLB must not hide the procedural animated fallback.
+                player_asset.visible = false
+                print("MECRO_ASSET: animated GLB unavailable; using visible procedural character fallback")
     else:
         push_warning("MECRO_ASSET: imported character unavailable; using procedural fallback")
 
@@ -1418,18 +1421,16 @@ func _play_character_animation(state: String) -> void:
         if lowered.contains(wanted):
             selected = animation_name
             break
-        if wanted == "run" and (lowered.contains("walk") or lowered.contains("jog")):
+        if wanted == "run" and (lowered.contains("run") or lowered.contains("sprint") or lowered.contains("jog") or lowered.contains("walk")):
             fallback = animation_name
-        elif wanted == "walk" and lowered.contains("idle"):
+        elif wanted == "walk" and (lowered.contains("walk") or lowered.contains("jog")):
             fallback = animation_name
-        elif wanted == "jump" and (lowered.contains("idle") or lowered.contains("fall")):
+        elif wanted == "jump" and (lowered.contains("jump") or lowered.contains("fall")):
             fallback = animation_name
-        elif wanted == "idle" and lowered.contains("stand"):
+        elif wanted == "idle" and (lowered.contains("idle") or lowered.contains("stand")):
             fallback = animation_name
     if selected.is_empty():
         selected = fallback
-    if selected.is_empty() and player_animation_player.get_animation_list().size() > 0:
-        selected = player_animation_player.get_animation_list()[0]
     if not selected.is_empty() and selected != current_character_animation:
         current_character_animation = selected
         player_animation_player.play(selected, 0.18)
