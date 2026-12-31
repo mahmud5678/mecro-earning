@@ -206,6 +206,7 @@ var hint: Label
 var limbs: Array[Node3D] = []
 var player_asset: Node3D
 var drive_target: Node3D
+var _car_model_index := 0
 var driving := false
 var fly_mode := false
 var fly_vertical := 0.0
@@ -2116,32 +2117,45 @@ func _add_airport() -> void:
         dash.material_override = _make_mat(Color(0.95, 0.94, 0.82))
         dash.position = runway.position + Vector3(-1120.0 + i * 66.0, 0.55, 0)
         add_child(dash)
-    var terminal := MeshInstance3D.new()
-    var terminal_mesh := BoxMesh.new()
-    terminal_mesh.size = Vector3(420, 30, 115)
-    terminal.mesh = terminal_mesh
-    terminal.material_override = _make_mat(Color(0.48, 0.54, 0.55), 0.55)
-    terminal.position = Vector3(520, runway.position.y + 15.0, -600)
-    add_child(terminal)
-    var glass := MeshInstance3D.new()
-    var glass_mesh := BoxMesh.new()
-    glass_mesh.size = Vector3(340, 13, 0.8)
-    glass.mesh = glass_mesh
-    glass.material_override = _make_mat(Color(0.10, 0.34, 0.43, 0.78), 0.2)
-    glass.position = terminal.position + Vector3(0, 1.0, 58.0)
-    add_child(glass)
+    # Full terminal with glass facade and built-in jet bridges; fallback remains if an asset fails.
+    var terminal := _add_airport_model("res://assets/airport/airport-terminal-building.glb", "CC0AirportTerminal", Vector3(520, runway.position.y, -600), 75.0)
+    if terminal == null:
+        var terminal_block := MeshInstance3D.new()
+        var terminal_mesh := BoxMesh.new()
+        terminal_mesh.size = Vector3(420, 30, 115)
+        terminal_block.mesh = terminal_mesh
+        terminal_block.material_override = _make_mat(Color(0.48, 0.54, 0.55), 0.55)
+        terminal_block.position = Vector3(520, runway.position.y + 15.0, -600)
+        add_child(terminal_block)
+    _add_airport_model("res://assets/airport/airport-control-tower.glb", "CC0AirportControlTower", Vector3(830, runway.position.y, -570), 30.0)
+    _add_airport_model("res://assets/airport/airport-shuttle-bus.glb", "CC0AirportShuttleBus", Vector3(300, runway.position.y, -545), 2.4)
+    _add_airport_model("res://assets/airport/airport-passenger-stairs-truck.glb", "CC0AirportStairsTruck", Vector3(350, runway.position.y, -540), 2.4)
     _add_airplane(Vector3(420, runway.position.y + 2.2, -720))
 
+func _add_airport_model(path: String, node_name: String, pos: Vector3, model_scale: float) -> Node3D:
+    var model_resource := load(path)
+    if not model_resource is PackedScene:
+        return null
+    var model_instance := (model_resource as PackedScene).instantiate()
+    if not model_instance is Node3D:
+        return null
+    var model_node := model_instance as Node3D
+    model_node.name = node_name
+    model_node.position = pos
+    model_node.scale = Vector3.ONE * model_scale
+    add_child(model_node)
+    return model_node
+
 func _add_airplane(pos: Vector3) -> void:
-    # Prefer the real Quaternius CC0 small-aircraft model; retain a procedural fallback.
-    var plane_scene := load("res://assets/environment/plane.glb")
+    # Prefer the CC0 passenger airliner; retain the existing aircraft fallback.
+    var plane_scene := load("res://assets/airport/commercial-passenger-airliner.glb")
     if plane_scene is PackedScene:
         var imported_plane := (plane_scene as PackedScene).instantiate()
         if imported_plane is Node3D:
             var plane_node := imported_plane as Node3D
             plane_node.name = "ImportedCC0AirportPlane"
             plane_node.position = pos
-            plane_node.scale = Vector3.ONE * 2.5
+            plane_node.scale = Vector3.ONE * 32.0
             plane_node.rotation.y = PI * 0.5
             add_child(plane_node)
             return
@@ -2226,25 +2240,37 @@ func _add_harbor() -> void:
     add_child(cabin)
 
 func _add_showcase_vehicles() -> void:
+    # A small showroom row: sports car, supercar, luxury sedan and SUV.
     drive_target = _add_car(Vector3(25, 0, 20), Color(0.62, 0.12, 0.08))
     _add_car(Vector3(42, 0, 20), Color(0.12, 0.22, 0.58))
-    _add_bike(Vector3(58, 0, 20))
+    _add_car(Vector3(59, 0, 20), Color(0.08, 0.08, 0.09))
+    _add_car(Vector3(76, 0, 20), Color(0.72, 0.72, 0.70))
+    _add_car(Vector3(93, 0, 20), Color(0.08, 0.18, 0.42))
+    _add_bike(Vector3(110, 0, 20))
     
 func _add_car(pos: Vector3, paint: Color) -> Node3D:
     var root := Node3D.new()
     root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
     add_child(root)
 
-    # Use textured CC0 vehicle GLBs for the showcase and driveable cars.
-    var vehicle_path := "res://assets/vehicles/sedan.glb" if paint.r > paint.b else "res://assets/vehicles/suv.glb"
+    # Rotate through five textured CC0 realistic vehicle models.
+    var vehicle_models := [
+        "res://assets/vehicles/red-sports-car.glb",
+        "res://assets/vehicles/supercar.glb",
+        "res://assets/vehicles/black-luxury-car.glb",
+        "res://assets/vehicles/silver-luxury-suv.glb",
+        "res://assets/vehicles/navy-blue-luxury-sedan.glb"
+    ]
+    var vehicle_path: String = vehicle_models[_car_model_index % vehicle_models.size()]
+    _car_model_index += 1
     var vehicle_resource := load(vehicle_path)
     if vehicle_resource is PackedScene:
         var vehicle_instance := (vehicle_resource as PackedScene).instantiate()
         if vehicle_instance is Node3D:
             var vehicle_node := vehicle_instance as Node3D
-            vehicle_node.name = "ImportedCC0Vehicle"
+            vehicle_node.name = "ImportedCC0RealisticVehicle"
             vehicle_node.position = Vector3.ZERO
-            vehicle_node.scale = Vector3.ONE
+            vehicle_node.scale = Vector3.ONE * 2.5
             root.add_child(vehicle_node)
             return root
 
