@@ -2195,6 +2195,17 @@ func _add_harbor() -> void:
     dock.material_override = _make_mat(Color(0.30, 0.22, 0.14))
     dock.position = Vector3(-850, 0.7, 665)
     add_child(dock)
+    # Real CC0 boat GLB replaces the temporary box-boat blockout.
+    var boat_resource := load("res://assets/vehicles/boat.glb")
+    if boat_resource is PackedScene:
+        var boat_instance := (boat_resource as PackedScene).instantiate()
+        if boat_instance is Node3D:
+            var boat_node := boat_instance as Node3D
+            boat_node.name = "ImportedCC0HarborBoat"
+            boat_node.position = Vector3(-850, 1.0, 750)
+            boat_node.scale = Vector3.ONE * 2.2
+            add_child(boat_node)
+            return
     var boat := MeshInstance3D.new()
     var bm := BoxMesh.new()
     bm.size = Vector3(34, 4.5, 9)
@@ -2219,6 +2230,20 @@ func _add_car(pos: Vector3, paint: Color) -> Node3D:
     var root := Node3D.new()
     root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
     add_child(root)
+
+    # Use textured CC0 vehicle GLBs for the showcase and driveable cars.
+    var vehicle_path := "res://assets/vehicles/sedan.glb" if paint.r > paint.b else "res://assets/vehicles/suv.glb"
+    var vehicle_resource := load(vehicle_path)
+    if vehicle_resource is PackedScene:
+        var vehicle_instance := (vehicle_resource as PackedScene).instantiate()
+        if vehicle_instance is Node3D:
+            var vehicle_node := vehicle_instance as Node3D
+            vehicle_node.name = "ImportedCC0Vehicle"
+            vehicle_node.position = Vector3.ZERO
+            vehicle_node.scale = Vector3.ONE
+            root.add_child(vehicle_node)
+            return root
+
     var body := MeshInstance3D.new()
     var bm := BoxMesh.new()
     bm.size = Vector3(5.0, 1.35, 2.35)
