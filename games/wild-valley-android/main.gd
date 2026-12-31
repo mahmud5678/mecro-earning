@@ -197,8 +197,8 @@ var joy_vector := Vector2.ZERO
 var running := false
 var jumping := false
 var touch_ui: Control
-var joy_base: ColorRect
-var joy_knob: ColorRect
+var joy_base: Panel
+var joy_knob: Panel
 var hint: Label
 var limbs: Array[Node3D] = []
 var player_asset: Node3D
@@ -1341,16 +1341,33 @@ func _build_ui() -> void:
     touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(touch_ui)
 
-    joy_base = ColorRect.new()
-    joy_base.color = Color(0.1, 0.2, 0.18, 0.42)
+    joy_base = Panel.new()
     joy_base.size = Vector2(150, 150)
     joy_base.position = Vector2(34, -184)
     joy_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    var joy_outer := StyleBoxFlat.new()
+    joy_outer.bg_color = Color(0.08, 0.18, 0.16, 0.42)
+    joy_outer.corner_radius_top_left = 75
+    joy_outer.corner_radius_top_right = 75
+    joy_outer.corner_radius_bottom_left = 75
+    joy_outer.corner_radius_bottom_right = 75
+    joy_outer.border_width_left = 2
+    joy_outer.border_width_right = 2
+    joy_outer.border_width_top = 2
+    joy_outer.border_width_bottom = 2
+    joy_outer.border_color = Color(0.72, 0.88, 0.76, 0.75)
+    joy_base.add_theme_stylebox_override("panel", joy_outer)
     touch_ui.add_child(joy_base)
-    joy_knob = ColorRect.new()
-    joy_knob.color = Color(0.65, 0.9, 0.78, 0.9)
+    joy_knob = Panel.new()
     joy_knob.size = Vector2(58, 58)
     joy_knob.position = Vector2(46, 46)
+    var joy_inner := StyleBoxFlat.new()
+    joy_inner.bg_color = Color(0.65, 0.9, 0.78, 0.88)
+    joy_inner.corner_radius_top_left = 29
+    joy_inner.corner_radius_top_right = 29
+    joy_inner.corner_radius_bottom_left = 29
+    joy_inner.corner_radius_bottom_right = 29
+    joy_knob.add_theme_stylebox_override("panel", joy_inner)
     joy_base.add_child(joy_knob)
 
     var jump_btn := _make_button("JUMP", Vector2(-92, -98))
