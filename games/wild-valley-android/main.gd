@@ -2128,6 +2128,7 @@ func _add_airport() -> void:
         terminal_block.position = Vector3(520, runway.position.y + 15.0, -600)
         add_child(terminal_block)
     _add_airport_model("res://assets/airport/airport-control-tower.glb", "CC0AirportControlTower", Vector3(830, runway.position.y, -570), 30.0)
+    _add_airport_model("res://assets/airport/aircraft-hangar.glb", "CC0AircraftHangar", Vector3(1040, runway.position.y, -600), 48.0)
     _add_airport_model("res://assets/airport/airport-shuttle-bus.glb", "CC0AirportShuttleBus", Vector3(300, runway.position.y, -545), 2.4)
     _add_airport_model("res://assets/airport/airport-passenger-stairs-truck.glb", "CC0AirportStairsTruck", Vector3(350, runway.position.y, -540), 2.4)
     _add_airplane(Vector3(420, runway.position.y + 2.2, -720))
