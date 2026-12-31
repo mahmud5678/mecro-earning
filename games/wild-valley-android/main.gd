@@ -313,9 +313,9 @@ func _build_environment() -> void:
     e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
     e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     e.tonemap_exposure = 1.0
-    e.fog_enabled = true
+    e.fog_enabled = false
     e.fog_light_color = Color(0.62, 0.72, 0.68)
-    e.fog_density = 0.0015
+    e.fog_density = 0.0
     env.environment = e
     add_child(env)
     sun = DirectionalLight3D.new()
@@ -1180,13 +1180,16 @@ func _set_automatic_weather(state: int) -> void:
     snow_particles.emitting = state == 2
     match state:
         0:
-            game_environment.fog_density = 0.0015
+            game_environment.fog_enabled = false
+            game_environment.fog_density = 0.0
             game_environment.fog_light_color = Color(0.62, 0.72, 0.68)
         1:
-            game_environment.fog_density = 0.0030
+            game_environment.fog_enabled = false
+            game_environment.fog_density = 0.0
             game_environment.fog_light_color = Color(0.34, 0.43, 0.50)
         2:
-            game_environment.fog_density = 0.0024
+            game_environment.fog_enabled = false
+            game_environment.fog_density = 0.0
             game_environment.fog_light_color = Color(0.70, 0.78, 0.86)
 
 func _add_npcs() -> void:
@@ -1586,24 +1589,39 @@ func _add_ground_cover() -> void:
 
 
 func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Color) -> void:
-    var mid := (start + finish) * 0.5
-    var length := Vector2(finish.x - start.x, finish.z - start.z).length()
-    var road := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(width, 0.22, length)
-    road.mesh = mesh
-    road.material_override = _make_surface_mat(color, 0.22, 0.98)
-    road.position = Vector3(mid.x, _ground_height(mid.x, mid.z) + 0.08, mid.z)
-    road.rotation.y = atan2(finish.x - start.x, finish.z - start.z)
-    add_child(road)
-    var stripe := MeshInstance3D.new()
-    var stripe_mesh := BoxMesh.new()
-    stripe_mesh.size = Vector3(0.32, 0.025, maxf(2.0, length - 8.0))
-    stripe.mesh = stripe_mesh
-    stripe.material_override = _make_mat(Color(0.88, 0.82, 0.57))
-    stripe.position = road.position + Vector3(0, 0.13, 0)
-    stripe.rotation.y = road.rotation.y
-    add_child(stripe)
+    # Split long routes into short terrain-following sections so roads do not
+    # float above ridges or disappear beneath valleys.
+    var horizontal_length := Vector2(finish.x - start.x, finish.z - start.z).length()
+    var steps := maxi(1, int(ceil(horizontal_length / 18.0)))
+    var road_material := _make_surface_mat(color, 0.22, 0.98)
+    var stripe_material := _make_mat(Color(0.88, 0.82, 0.57))
+    for i in range(steps):
+        var t0 := float(i) / float(steps)
+        var t1 := float(i + 1) / float(steps)
+        var p0 := start.lerp(finish, t0)
+        var p1 := start.lerp(finish, t1)
+        p0.y = _ground_height(p0.x, p0.z) + 0.16
+        p1.y = _ground_height(p1.x, p1.z) + 0.16
+        var mid := (p0 + p1) * 0.5
+        var delta := p1 - p0
+        var flat_length := Vector2(delta.x, delta.z).length()
+        var segment_length := delta.length() + 0.8
+        var road := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(width, 0.20, segment_length)
+        road.mesh = mesh
+        road.material_override = road_material
+        road.position = mid
+        road.rotation = Vector3(-atan2(delta.y, maxf(flat_length, 0.001)), atan2(delta.x, delta.z), 0.0)
+        add_child(road)
+        var stripe := MeshInstance3D.new()
+        var stripe_mesh := BoxMesh.new()
+        stripe_mesh.size = Vector3(0.30, 0.025, maxf(1.0, segment_length - 2.0))
+        stripe.mesh = stripe_mesh
+        stripe.material_override = stripe_material
+        stripe.position = mid + Vector3(0.0, 0.13, 0.0)
+        stripe.rotation = road.rotation
+        add_child(stripe)
 
 func _add_roads() -> void:
     var asphalt := Color(0.105, 0.12, 0.115)
