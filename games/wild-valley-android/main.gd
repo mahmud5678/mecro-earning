@@ -1834,20 +1834,34 @@ func _physics_process(delta: float) -> void:
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         var steer := input_vec.x
         var throttle := -input_vec.y
-        vehicle_speed = move_toward(vehicle_speed, throttle * 24.0, 16.0 * delta)
-        drive_target.rotation.y -= steer * delta * (0.8 + absf(vehicle_speed) * 0.035)
-        drive_target.position += -drive_target.global_basis.z * vehicle_speed * delta
-        drive_target.position.y = _ground_height(drive_target.position.x, drive_target.position.z)
-        player.global_position = drive_target.global_position
+        vehicle_speed = move_toward(vehicle_speed, throttle * 34.0, (22.0 if absf(throttle) > 0.05 else 8.5) * delta)
+        var car_body := drive_target as CharacterBody3D
+        if car_body != null:
+            var steering_factor := clampf(absf(vehicle_speed) / 8.0, 0.12, 1.0)
+            car_body.rotation.y -= steer * delta * (0.62 + steering_factor * 0.92) * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0)
+            var forward_velocity := -car_body.global_basis.z * vehicle_speed
+            car_body.velocity.x = forward_velocity.x
+            car_body.velocity.z = forward_velocity.z
+            car_body.velocity.y -= 24.0 * delta
+            car_body.move_and_slide()
+            var floor_y := _ground_height(car_body.global_position.x, car_body.global_position.z)
+            if car_body.global_position.y < floor_y:
+                car_body.global_position.y = floor_y
+                car_body.velocity.y = 0.0
+            player.global_position = car_body.global_position + Vector3(0.0, 0.9, 0.0)
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
     var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
     var right := Vector3(cos(yaw), 0.0, -sin(yaw))
     var direction := (right * input_vec.x + forward * input_vec.y).normalized()
     var speed := 9.0 if running else 5.2
+    # Acceleration, braking and air control give the CharacterBody3D a less
+    # mechanical response while keeping movement deterministic on Android.
+    var target_velocity := direction * speed
+    var acceleration := 24.0 if player.is_on_floor() else 7.0
     if direction.length() > 0.05:
-        player.velocity.x = direction.x * speed
-        player.velocity.z = direction.z * speed
+        player.velocity.x = move_toward(player.velocity.x, target_velocity.x, acceleration * delta)
+        player.velocity.z = move_toward(player.velocity.z, target_velocity.z, acceleration * delta)
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
         # Alternate left/right legs and swing the opposite arm naturally.
         gait_phase += delta * (11.5 if running else 7.2)
@@ -1856,8 +1870,9 @@ func _physics_process(delta: float) -> void:
             var phase_offset := 0.0 if i == 0 or i == 3 else PI
             limbs[i].rotation.x = sin(gait_phase + phase_offset) * gait_amount
     else:
-        player.velocity.x = move_toward(player.velocity.x, 0.0, 18.0 * delta)
-        player.velocity.z = move_toward(player.velocity.z, 0.0, 18.0 * delta)
+        var ground_friction := 28.0 if player.is_on_floor() else 2.2
+        player.velocity.x = move_toward(player.velocity.x, 0.0, ground_friction * delta)
+        player.velocity.z = move_toward(player.velocity.z, 0.0, ground_friction * delta)
         gait_phase = 0.0
         for limb in limbs:
             limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 4.5)
@@ -2271,8 +2286,19 @@ func _add_showcase_vehicles() -> void:
     _add_bike(Vector3(110, 0, 20))
     
 func _add_car(pos: Vector3, paint: Color) -> Node3D:
-    var root := Node3D.new()
+    # CharacterBody3D gives the car a collision hull and slide response against
+    # the world instead of moving a visual-only Node3D through obstacles.
+    var root := CharacterBody3D.new()
+    root.name = "PhysicsCar"
     root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
+    root.floor_snap_length = 0.45
+    root.floor_max_angle = deg_to_rad(48.0)
+    var hull := CollisionShape3D.new()
+    var hull_shape := BoxShape3D.new()
+    hull_shape.size = Vector3(2.8, 1.55, 5.6)
+    hull.shape = hull_shape
+    hull.position.y = 0.85
+    root.add_child(hull)
     add_child(root)
 
     # Rotate through five textured CC0 realistic vehicle models.
