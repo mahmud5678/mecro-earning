@@ -2,7 +2,7 @@ extends Node3D
 
 class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
-    const MAP_SIZE := 5200.0
+    const MAP_SIZE := 50000.0
 
     func _map_point(x: float, z: float, center: Vector2, scale: float) -> Vector2:
         return center + Vector2(x, -z) * scale
@@ -181,7 +181,7 @@ class WorldMapView extends Control:
         draw_string(font, Vector2(178, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.91, 0.94, 0.83, 1.0))
         draw_string(font, Vector2(size.x - 185, sy + 5), "WILD VALLEY  •  WORLD ATLAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.79, 0.88, 0.80, 1.0))
 
-const WORLD_SIZE := 5200.0
+const WORLD_SIZE := 50000.0
 const TREE_COUNT := 560
 var player: CharacterBody3D
 var pivot: Node3D
@@ -336,29 +336,29 @@ func _build_environment() -> void:
     _build_weather_particles()
 
 func _river_center_x(z: float) -> float:
-    return sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0
+    return sin(z * 0.00028) * 2050.0 + sin(z * 0.0006) * 450.0
 
 
 func _tributary_center_x(z: float) -> float:
-    var index := clampf((1000.0 - z) / 24.0, 0.0, 75.0)
-    return -980.0 + index * 11.0 + sin(index * 0.12) * 45.0
+    var index := clampf((10000.0 - z) / 240.0, 0.0, 75.0)
+    return -9800.0 + index * 110.0 + sin(index * 0.12) * 450.0
 
 
 func _ground_height(x: float, z: float) -> float:
     # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
-    var broad := sin(x * 0.009) * 3.8 + cos(z * 0.011) * 3.2 + sin((x + z) * 0.004) * 4.4
-    var rolling := sin(x * 0.027 + z * 0.008) * 1.65 + cos(z * 0.031 - x * 0.006) * 1.4
-    var ridge := sin((x - z) * 0.019) * 0.9
+    var broad := sin(x * 0.0009) * 34.0 + cos(z * 0.0011) * 29.0 + sin((x + z) * 0.0004) * 39.0
+    var rolling := sin(x * 0.0027 + z * 0.0008) * 15.0 + cos(z * 0.0031 - x * 0.0006) * 13.0
+    var ridge := sin((x - z) * 0.0019) * 9.0
     # Both waterways are carved into the same height function used by the
     # terrain mesh, roads, props and character grounding.
     var river_distance := absf(x - _river_center_x(z))
-    var river_t := clampf((river_distance - 22.0) / 30.0, 0.0, 1.0)
+    var river_t := clampf((river_distance - 220.0) / 300.0, 0.0, 1.0)
     var river_curve := river_t * river_t * (3.0 - 2.0 * river_t)
-    var main_channel := 3.4 * (1.0 - river_curve)
+    var main_channel := 34.0 * (1.0 - river_curve)
     var tributary_distance := absf(x - _tributary_center_x(z))
-    var tributary_t := clampf((tributary_distance - 9.0) / 19.0, 0.0, 1.0)
+    var tributary_t := clampf((tributary_distance - 90.0) / 190.0, 0.0, 1.0)
     var tributary_curve := tributary_t * tributary_t * (3.0 - 2.0 * tributary_t)
-    var tributary_channel := 1.9 * (1.0 - tributary_curve)
+    var tributary_channel := 19.0 * (1.0 - tributary_curve)
     return broad + rolling + ridge - maxf(main_channel, tributary_channel)
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
@@ -484,7 +484,7 @@ void fragment() {
 
 func _create_terrain_mesh() -> ArrayMesh:
     # 129 x 129 height-sampled grid: visible terrain and collision share the same heights.
-    const GRID := 256
+    const GRID := 512
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var uvs := PackedVector2Array()
@@ -581,6 +581,10 @@ func _build_world() -> void:
     # Two additional atlas settlements now exist in the 3D world as well.
     await _add_settlement(Vector3(-1450, 0, 1350), 26, 0.88, rng)
     await _add_settlement(Vector3(1280, 0, 980), 20, 0.82, rng)
+    # A true metropolitan district: wide blocks and larger multi-storey buildings.
+    await _add_settlement(Vector3(4200, 0, 3600), 150, 3.2, rng)
+    await _add_settlement(Vector3(5600, 0, 4300), 95, 2.7, rng)
+    await _add_settlement(Vector3(3000, 0, 5200), 75, 2.4, rng)
     _add_roads()
     _add_farm_fields()
     _add_airport()
@@ -922,7 +926,7 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
 
     for i in count:
         var angle := float(i) * 2.399
-        var radius := 18.0 + float(i % 6) * 13.0
+        var radius := (150.0 + float(i % 10) * 62.0) if scale_factor >= 2.0 else (18.0 + float(i % 6) * 13.0)
         var x := center.x + cos(angle) * radius
         var z := center.z + sin(angle) * radius
 
@@ -2091,40 +2095,40 @@ func _add_farm_fields() -> void:
 func _add_airport() -> void:
     var runway := MeshInstance3D.new()
     var runway_mesh := BoxMesh.new()
-    runway_mesh.size = Vector3(470, 0.5, 58)
+    runway_mesh.size = Vector3(2800, 1.0, 110)
     runway.mesh = runway_mesh
     runway.material_override = _make_mat(Color(0.12, 0.13, 0.13))
     runway.position = Vector3(520, _ground_height(520, -720) + 0.25, -720)
     add_child(runway)
-    for x_offset in [-220.0, 220.0]:
+    for x_offset in [-1320.0, 1320.0]:
         var threshold := MeshInstance3D.new()
         var mark := BoxMesh.new()
-        mark.size = Vector3(3, 0.04, 22)
+        mark.size = Vector3(8, 0.06, 42)
         threshold.mesh = mark
         threshold.material_override = _make_mat(Color(0.92, 0.92, 0.86))
         threshold.position = runway.position + Vector3(x_offset, 0.28, 0)
         add_child(threshold)
-    for i in 19:
+    for i in 35:
         var dash := MeshInstance3D.new()
         var dm := BoxMesh.new()
-        dm.size = Vector3(2.0, 0.04, 13.0)
+        dm.size = Vector3(5.0, 0.06, 28.0)
         dash.mesh = dm
         dash.material_override = _make_mat(Color(0.95, 0.94, 0.82))
-        dash.position = runway.position + Vector3(-175.0 + i * 19.0, 0.28, 0)
+        dash.position = runway.position + Vector3(-1120.0 + i * 66.0, 0.55, 0)
         add_child(dash)
     var terminal := MeshInstance3D.new()
     var terminal_mesh := BoxMesh.new()
-    terminal_mesh.size = Vector3(92, 12, 28)
+    terminal_mesh.size = Vector3(420, 30, 115)
     terminal.mesh = terminal_mesh
     terminal.material_override = _make_mat(Color(0.48, 0.54, 0.55), 0.55)
-    terminal.position = Vector3(520, runway.position.y + 6.0, -665)
+    terminal.position = Vector3(520, runway.position.y + 15.0, -600)
     add_child(terminal)
     var glass := MeshInstance3D.new()
     var glass_mesh := BoxMesh.new()
-    glass_mesh.size = Vector3(72, 5, 0.35)
+    glass_mesh.size = Vector3(340, 13, 0.8)
     glass.mesh = glass_mesh
     glass.material_override = _make_mat(Color(0.10, 0.34, 0.43, 0.78), 0.2)
-    glass.position = terminal.position + Vector3(0, 0.5, 14.2)
+    glass.position = terminal.position + Vector3(0, 1.0, 58.0)
     add_child(glass)
     _add_airplane(Vector3(420, runway.position.y + 2.2, -720))
 
