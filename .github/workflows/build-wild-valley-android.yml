@@ -17,6 +17,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate Godot project scripts
+        working-directory: games/wild-valley-android
+        run: |
+          set -eux
+          godot --headless --path . --editor --quit
+
       - name: Configure Android build environment
         timeout-minutes: 8
         run: |
