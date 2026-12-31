@@ -559,25 +559,25 @@ func _build_world() -> void:
         if Vector2(x, z).length() < 38.0 or abs(x - sin(z * 0.004) * 70.0) < 24.0:
             continue
         _add_tree(Vector3(x, _ground_height(x, z), z), rng.randf_range(0.75, 1.5), rng)
-        if i > 0 and i % 90 == 0:
+        if i > 0 and i % 30 == 0:
             _set_loading_message("Growing forests... %d%%" % int(float(i) / float(TREE_COUNT) * 100.0))
             await get_tree().process_frame
 
     _set_loading_message("Building rivers and mountain ranges...")
     await get_tree().process_frame
     _add_river()
-    _add_mountains()
+    await _add_mountains()
     _set_loading_message("Building villages, roads and airport...")
     await get_tree().process_frame
-    _add_settlement(Vector3(-260, 0, -210), 28, 1.0, rng)
-    _add_settlement(Vector3(340, 0, 260), 34, 0.85, rng)
-    _add_settlement(Vector3(520, 0, -440), 18, 0.75, rng)
-    _add_settlement(Vector3(-570, 0, 470), 16, 0.7, rng)
-    _add_settlement(Vector3(760, 0, 430), 24, 0.82, rng)
-    _add_settlement(Vector3(-820, 0, -500), 22, 0.78, rng)
+    await _add_settlement(Vector3(-260, 0, -210), 28, 1.0, rng)
+    await _add_settlement(Vector3(340, 0, 260), 34, 0.85, rng)
+    await _add_settlement(Vector3(520, 0, -440), 18, 0.75, rng)
+    await _add_settlement(Vector3(-570, 0, 470), 16, 0.7, rng)
+    await _add_settlement(Vector3(760, 0, 430), 24, 0.82, rng)
+    await _add_settlement(Vector3(-820, 0, -500), 22, 0.78, rng)
     # Two additional atlas settlements now exist in the 3D world as well.
-    _add_settlement(Vector3(-1450, 0, 1350), 26, 0.88, rng)
-    _add_settlement(Vector3(1280, 0, 980), 20, 0.82, rng)
+    await _add_settlement(Vector3(-1450, 0, 1350), 26, 0.88, rng)
+    await _add_settlement(Vector3(1280, 0, 980), 20, 0.82, rng)
     _add_roads()
     _add_farm_fields()
     _add_airport()
@@ -731,6 +731,9 @@ func _add_mountains() -> void:
             shoulder.rotation = Vector3(rng.randf_range(-0.35, 0.35), rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
             shoulder.scale = Vector3(rng.randf_range(0.85, 1.45), rng.randf_range(0.65, 1.2), rng.randf_range(0.85, 1.4))
             add_child(shoulder)
+        if i > 0 and i % 4 == 0:
+            _set_loading_message("Building mountain range... %d%%" % int(float(i) / 46.0 * 100.0))
+            await get_tree().process_frame
 
         # Pale exposed summit stone gives the tallest peaks a distinct high-altitude profile.
         if h > 185.0:
@@ -770,6 +773,8 @@ func _add_mountains() -> void:
             outcrop.position = Vector3(x + rng.randf_range(-34.0, 34.0), _ground_height(x, z) + outcrop_mesh.radius * 0.5, z + rng.randf_range(-34.0, 34.0))
             outcrop.rotation.y = rng.randf() * TAU
             add_child(outcrop)
+        if i > 0 and i % 5 == 0:
+            await get_tree().process_frame
 
 func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: RandomNumberGenerator) -> void:
     for i in count:
@@ -842,6 +847,9 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
             sill.material_override = _make_mat(Color(0.72, 0.66, 0.52))
             sill.position = window.position + Vector3(0, -h * 0.14, 0.02)
             add_child(sill)
+        if i > 0 and i % 4 == 0:
+            _set_loading_message("Building homes... %d%%" % int(float(i) / float(count) * 100.0))
+            await get_tree().process_frame
 
 func _build_player() -> void:
     player = CharacterBody3D.new()
