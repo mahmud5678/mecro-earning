@@ -202,6 +202,8 @@ var joy_knob: Panel
 var hint: Label
 var limbs: Array[Node3D] = []
 var player_asset: Node3D
+var player_animation_player: AnimationPlayer
+var current_character_animation := ""
 var drive_target: Node3D
 var _car_model_index := 0
 var driving := false
@@ -1358,7 +1360,10 @@ func _build_player() -> void:
 
     # Prefer the imported, textured CC0 GLB character when the build pipeline
     # has downloaded and imported it. Keep procedural fallback for offline/editor runs.
-    var character_resource := load("res://assets/characters/anime-man-character.glb")
+    var character_resource: Resource = load("res://assets/characters/anime-man-character-animated.glb")
+    var has_animated_character := character_resource is PackedScene
+    if not has_animated_character:
+        character_resource = load("res://assets/characters/anime-man-character.glb")
     if character_resource is PackedScene:
         var character_instance := (character_resource as PackedScene).instantiate()
         if character_instance is Node3D:
@@ -1367,12 +1372,17 @@ func _build_player() -> void:
             player_asset.position = Vector3.ZERO
             player_asset.scale = Vector3.ONE
             player.add_child(player_asset)
+            player_animation_player = _find_character_animation_player(player_asset)
             for generated_part in player.get_children():
                 if generated_part is MeshInstance3D:
                     generated_part.visible = false
             for generated_limb in limbs:
                 generated_limb.visible = false
-            print("MECRO_ASSET: imported CC0 anime character GLB")
+            if player_animation_player != null:
+                _play_character_animation("idle")
+                print("MECRO_ASSET: imported animated CC0 anime character")
+            else:
+                print("MECRO_ASSET: imported static CC0 anime character; animation asset unavailable")
     else:
         push_warning("MECRO_ASSET: imported character unavailable; using procedural fallback")
 
@@ -1386,6 +1396,44 @@ func _build_player() -> void:
     camera.far = 6000.0
     camera.current = true
     pivot.add_child(camera)
+
+func _find_character_animation_player(root: Node) -> AnimationPlayer:
+    if root is AnimationPlayer:
+        return root as AnimationPlayer
+    for child in root.get_children():
+        var found := _find_character_animation_player(child)
+        if found != null:
+            return found
+    return null
+
+
+func _play_character_animation(state: String) -> void:
+    if player_animation_player == null:
+        return
+    var wanted := state.to_lower()
+    var selected := ""
+    var fallback := ""
+    for animation_name in player_animation_player.get_animation_list():
+        var lowered := animation_name.to_lower()
+        if lowered.contains(wanted):
+            selected = animation_name
+            break
+        if wanted == "run" and (lowered.contains("walk") or lowered.contains("jog")):
+            fallback = animation_name
+        elif wanted == "walk" and lowered.contains("idle"):
+            fallback = animation_name
+        elif wanted == "jump" and (lowered.contains("idle") or lowered.contains("fall")):
+            fallback = animation_name
+        elif wanted == "idle" and lowered.contains("stand"):
+            fallback = animation_name
+    if selected.is_empty():
+        selected = fallback
+    if selected.is_empty() and player_animation_player.get_animation_list().size() > 0:
+        selected = player_animation_player.get_animation_list()[0]
+    if not selected.is_empty() and selected != current_character_animation:
+        current_character_animation = selected
+        player_animation_player.play(selected, 0.18)
+
 
 func _make_limb(radius: float, height: float, color: Color) -> MeshInstance3D:
     var limb := MeshInstance3D.new()
@@ -1891,6 +1939,7 @@ func _physics_process(delta: float) -> void:
         player.global_position.x = clamp(player.global_position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
         player.global_position.z = clamp(player.global_position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
         player.global_position.y = clamp(player.global_position.y, 2.0, 850.0)
+        _play_character_animation("idle")
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
     if driving:
@@ -1912,6 +1961,7 @@ func _physics_process(delta: float) -> void:
                 car_body.global_position.y = floor_y
                 car_body.velocity.y = 0.0
             player.global_position = car_body.global_position + Vector3(0.0, 0.9, 0.0)
+        _play_character_animation("idle")
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
     var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -1944,6 +1994,12 @@ func _physics_process(delta: float) -> void:
     else:
         player.velocity.y = maxf(player.velocity.y, 0.0)
     player.move_and_slide()
+    if not player.is_on_floor():
+        _play_character_animation("jump")
+    elif direction.length() > 0.05:
+        _play_character_animation("run" if running else "walk")
+    else:
+        _play_character_animation("idle")
     pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
     player.position.x = clamp(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clamp(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
