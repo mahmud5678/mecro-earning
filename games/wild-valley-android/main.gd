@@ -474,6 +474,7 @@ func _create_terrain_mesh() -> ArrayMesh:
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var uvs := PackedVector2Array()
+    var colors := PackedColorArray()
     var indices := PackedInt32Array()
     var half := WORLD_SIZE * 0.5
     var step := WORLD_SIZE / float(GRID)
@@ -485,8 +486,19 @@ func _create_terrain_mesh() -> ArrayMesh:
             vertices.append(Vector3(x, y, z))
             var dx := _ground_height(x - 2.0, z) - _ground_height(x + 2.0, z)
             var dz := _ground_height(x, z - 2.0) - _ground_height(x, z + 2.0)
-            normals.append(Vector3(dx, 4.0, dz).normalized())
+            var normal := Vector3(dx, 4.0, dz).normalized()
+            normals.append(normal)
             uvs.append(Vector2(float(x_index) / GRID * 18.0, float(z_index) / GRID * 18.0))
+            # Low-cost vertex colour variation gives the large terrain readable
+            # grass, soil and exposed-rock regions without fragile mobile shaders.
+            var detail := sin(x * 0.021) * 0.5 + cos(z * 0.018) * 0.3 + sin((x + z) * 0.009) * 0.2
+            var grass := Color(0.24, 0.39, 0.18, 1.0).lerp(Color(0.34, 0.46, 0.22, 1.0), clampf(detail * 0.5 + 0.5, 0.0, 1.0))
+            var soil := Color(0.36, 0.32, 0.20, 1.0)
+            var rock := Color(0.39, 0.40, 0.35, 1.0)
+            var soil_mix := clampf((detail - 0.28) * 0.30, 0.0, 0.22)
+            var rock_mix := clampf((1.0 - normal.y) * 1.8, 0.0, 0.48)
+            var terrain_color := grass.lerp(soil, soil_mix).lerp(rock, rock_mix)
+            colors.append(terrain_color)
     for z_index in GRID:
         for x_index in GRID:
             var a := z_index * (GRID + 1) + x_index
@@ -499,6 +511,7 @@ func _create_terrain_mesh() -> ArrayMesh:
     arrays[Mesh.ARRAY_VERTEX] = vertices
     arrays[Mesh.ARRAY_NORMAL] = normals
     arrays[Mesh.ARRAY_TEX_UV] = uvs
+    arrays[Mesh.ARRAY_COLOR] = colors
     arrays[Mesh.ARRAY_INDEX] = indices
     var terrain := ArrayMesh.new()
     terrain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -512,10 +525,10 @@ func _build_world() -> void:
     # The procedural detail shader can fail on some GLES3/Adreno driver combinations,
     # which leaves the entire island invisible while the sky and HUD still render.
     var terrain_material := StandardMaterial3D.new()
-    terrain_material.albedo_color = Color(0.25, 0.39, 0.19, 1.0)
+    terrain_material.albedo_color = Color.WHITE
     terrain_material.roughness = 1.0
     terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-    terrain_material.vertex_color_use_as_albedo = false
+    terrain_material.vertex_color_use_as_albedo = true
     ground.material_override = terrain_material
     ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(ground)
