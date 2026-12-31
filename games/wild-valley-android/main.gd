@@ -909,11 +909,35 @@ func _add_mountains() -> void:
             await get_tree().process_frame
 
 func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: RandomNumberGenerator) -> void:
+    # Use real Quaternius CC0 building GLBs for a portion of village homes.
+    var imported_buildings: Array[PackedScene] = []
+    for asset_path in [
+        "res://assets/environment/b_small.glb",
+        "res://assets/environment/b_medium.glb",
+        "res://assets/environment/b_large.glb"
+    ]:
+        var resource := load(asset_path)
+        if resource is PackedScene:
+            imported_buildings.append(resource as PackedScene)
+
     for i in count:
         var angle := float(i) * 2.399
         var radius := 18.0 + float(i % 6) * 13.0
         var x := center.x + cos(angle) * radius
         var z := center.z + sin(angle) * radius
+
+        # Replace every fourth blockout house with a textured imported 3D building.
+        if not imported_buildings.is_empty() and i % 4 == 0:
+            var building := imported_buildings[rng.randi_range(0, imported_buildings.size() - 1)].instantiate()
+            if building is Node3D:
+                var building_node := building as Node3D
+                building_node.name = "ImportedCC0Building_%d" % i
+                building_node.position = Vector3(x, _ground_height(x, z), z)
+                building_node.scale = Vector3.ONE * scale_factor
+                building_node.rotation.y = rng.randf_range(0.0, TAU)
+                add_child(building_node)
+                continue
+
         var w := rng.randf_range(8.0, 13.0) * scale_factor
         var h := rng.randf_range(5.0, 10.0) * scale_factor
         var d := rng.randf_range(8.0, 12.0) * scale_factor
@@ -2105,6 +2129,19 @@ func _add_airport() -> void:
     _add_airplane(Vector3(420, runway.position.y + 2.2, -720))
 
 func _add_airplane(pos: Vector3) -> void:
+    # Prefer the real Quaternius CC0 small-aircraft model; retain a procedural fallback.
+    var plane_scene := load("res://assets/environment/plane.glb")
+    if plane_scene is PackedScene:
+        var imported_plane := (plane_scene as PackedScene).instantiate()
+        if imported_plane is Node3D:
+            var plane_node := imported_plane as Node3D
+            plane_node.name = "ImportedCC0AirportPlane"
+            plane_node.position = pos
+            plane_node.scale = Vector3.ONE * 2.5
+            plane_node.rotation.y = PI * 0.5
+            add_child(plane_node)
+            return
+
     var plane_root := Node3D.new()
     plane_root.position = pos
     add_child(plane_root)
