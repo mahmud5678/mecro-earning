@@ -34,6 +34,17 @@ jobs:
             test "$(dd if="games/wild-valley-android/assets/environment/$model" bs=1 count=4 2>/dev/null)" = "glTF"
           done
           curl --fail --location --retry 3 "$base/LICENSE-quaternius.txt" -o games/wild-valley-android/assets/environment/LICENSE-quaternius.txt
+          mkdir -p games/wild-valley-android/assets/vehicles
+          vehicle_base="https://raw.githubusercontent.com/QuirkyCort/gears/master/public/models"
+          curl --fail --location --retry 3 "$vehicle_base/Kenny.nl%20-%20Cars/sedan.glb" -o games/wild-valley-android/assets/vehicles/sedan.glb
+          curl --fail --location --retry 3 "$vehicle_base/Kenny.nl%20-%20Cars/suv.glb" -o games/wild-valley-android/assets/vehicles/suv.glb
+          curl --fail --location --retry 3 "$vehicle_base/Quaternius%20-%20Ships/Boat.glb" -o games/wild-valley-android/assets/vehicles/boat.glb
+          curl --fail --location --retry 3 "$vehicle_base/Kenny.nl%20-%20Cars/License.txt" -o games/wild-valley-android/assets/vehicles/LICENSE-kenney.txt
+          curl --fail --location --retry 3 "$vehicle_base/Quaternius%20-%20Ships/License.txt" -o games/wild-valley-android/assets/vehicles/LICENSE-quaternius-ships.txt
+          for model in sedan.glb suv.glb boat.glb; do
+            test -s "games/wild-valley-android/assets/vehicles/$model"
+            test "$(dd if="games/wild-valley-android/assets/vehicles/$model" bs=1 count=4 2>/dev/null)" = "glTF"
+          done
           cat > games/wild-valley-android/assets/characters/ASSET_SOURCE.txt <<'EOF'
           Anime Man Character 3D model
           Source: https://mint.gg/free-3d-models/anime-man-character
