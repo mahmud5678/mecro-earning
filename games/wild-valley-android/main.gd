@@ -677,6 +677,52 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
     crowns.name = "ForestTreeCanopies"
     crowns.multimesh = crown_batch
     add_child(crowns)
+    await _add_imported_environment_trees(rng)
+
+
+func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
+    # Real CC0 GLB trees from Quaternius, bundled into the APK by the build workflow.
+    var tree_scenes: Array[PackedScene] = []
+    for asset_path in [
+        "res://assets/environment/tree1.glb",
+        "res://assets/environment/tree2.glb",
+        "res://assets/environment/tree3.glb"
+    ]:
+        var resource := load(asset_path)
+        if resource is PackedScene:
+            tree_scenes.append(resource as PackedScene)
+    if tree_scenes.is_empty():
+        push_warning("MECRO_ASSET: environment tree GLBs unavailable; keeping batched fallback forest")
+        return
+
+    var placed := 0
+    var attempts := 0
+    while placed < 72 and attempts < 360:
+        attempts += 1
+        var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        var blocked := absf(x - _river_center_x(z)) < 48.0
+        blocked = blocked or absf(x - _tributary_center_x(z)) < 34.0
+        blocked = blocked or absf(z) < 28.0
+        for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500), Vector2(-1450, 1350), Vector2(1280, 980)]:
+            if Vector2(x, z).distance_to(center) < 135.0:
+                blocked = true
+                break
+        if blocked:
+            continue
+        var tree := tree_scenes[rng.randi_range(0, tree_scenes.size() - 1)].instantiate()
+        if tree is Node3D:
+            var tree_node := tree as Node3D
+            tree_node.name = "ImportedCC0Tree_%03d" % placed
+            var tree_scale := rng.randf_range(3.0, 5.0)
+            tree_node.scale = Vector3.ONE * tree_scale
+            tree_node.position = Vector3(x, _ground_height(x, z), z)
+            tree_node.rotation.y = rng.randf_range(0.0, TAU)
+            add_child(tree_node)
+            placed += 1
+        if placed > 0 and placed % 18 == 0:
+            _set_loading_message("Placing real 3D trees... %d / 72" % placed)
+            await get_tree().process_frame
 
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
