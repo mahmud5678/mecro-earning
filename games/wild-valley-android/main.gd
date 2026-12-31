@@ -330,12 +330,22 @@ func _build_environment() -> void:
     weather_rng.seed = 902102
     _build_weather_particles()
 
+func _river_center_x(z: float) -> float:
+    return sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0
+
+
 func _ground_height(x: float, z: float) -> float:
     # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
     var broad := sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
     var rolling := sin(x * 0.027 + z * 0.008) * 1.25 + cos(z * 0.031 - x * 0.006) * 1.05
     var ridge := sin((x - z) * 0.019) * 0.65
-    return broad + rolling + ridge
+    # A shallow, continuous river valley is cut into the same height function
+    # used by the terrain mesh, roads, props and character grounding.
+    var river_distance := absf(x - _river_center_x(z))
+    var bank_t := clampf((river_distance - 22.0) / 30.0, 0.0, 1.0)
+    var bank_curve := bank_t * bank_t * (3.0 - 2.0 * bank_t)
+    var river_channel := 3.4 * (1.0 - bank_curve)
+    return broad + rolling + ridge - river_channel
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -604,20 +614,21 @@ func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) ->
         add_child(crown)
 
 func _add_river() -> void:
-    # Full-length winding river follows the atlas from the north coast to the south.
+    # Full-length winding river follows a carved channel in the terrain.
     var water_mat := _make_water_material()
     for i in 108:
         var z := -2050.0 + i * 38.0
-        var x := sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0
+        var x := _river_center_x(z)
         var water := MeshInstance3D.new()
         var mesh := PlaneMesh.new()
-        mesh.size = Vector2(38.0, 43.0)
+        mesh.size = Vector2(42.0, 42.0)
         mesh.subdivide_width = 8
         mesh.subdivide_depth = 10
         water.mesh = mesh
         water.material_override = water_mat
-        water.position = Vector3(x, _ground_height(x, z) + 0.20, z)
-        water.rotation.y = atan2(0.0028 * 205.0 * cos(z * 0.0028) + 0.006 * 45.0 * cos(z * 0.006), 1.0)
+        water.position = Vector3(x, _ground_height(x, z) + 0.32, z)
+        var tangent_x := 0.0028 * 205.0 * cos(z * 0.0028) + 0.006 * 45.0 * cos(z * 0.006)
+        water.rotation.y = atan2(tangent_x, 1.0)
         add_child(water)
 
 
