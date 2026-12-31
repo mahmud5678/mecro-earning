@@ -3,9 +3,10 @@
 Native Godot Android open-world project.
 
 ## Current world upgrade
-- Expanded playable world boundary to 2.4 km square.
+- Expanded playable world boundary to 5.2 km square.
 - Added six settlement areas, procedural forests and mountain perimeter.
 - Added connecting asphalt roads and center markings.
+- Rebuilt the main river and tributary as continuous water meshes to remove seams between separate water tiles.
 - Added airport runway, terminal and a static passenger-aircraft model.
 - Added a small harbor, dock and boat model.
 - Added static car and motorcycle display models.
