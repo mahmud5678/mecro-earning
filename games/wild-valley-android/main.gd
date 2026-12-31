@@ -763,7 +763,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         var batches: Array = variant_batches[variant_index]
         var counts: Array = variant_counts[variant_index]
         for part_index in parts.size():
-            var part_transform: Transform3D = tree_transform * (parts[part_index]["local_transform"] as Transform3D)
+            var part_transform: Transform3D = tree_transform * parts[part_index]["local_transform"]
             var batch := batches[part_index] as MultiMesh
             batch.set_instance_transform(counts[part_index], part_transform)
             counts[part_index] += 1
