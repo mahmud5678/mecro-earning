@@ -304,10 +304,10 @@ func _build_environment() -> void:
     e.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     sky_mat = ProceduralSkyMaterial.new()
-    sky_mat.sky_top_color = Color(0.12, 0.30, 0.48)
-    sky_mat.sky_horizon_color = Color(0.62, 0.75, 0.78)
-    sky_mat.ground_bottom_color = Color(0.12, 0.16, 0.12)
-    sky_mat.ground_horizon_color = Color(0.48, 0.55, 0.43)
+    sky_mat.sky_top_color = Color(0.10, 0.23, 0.38)
+    sky_mat.sky_horizon_color = Color(0.53, 0.65, 0.68)
+    sky_mat.ground_bottom_color = Color(0.09, 0.12, 0.10)
+    sky_mat.ground_horizon_color = Color(0.38, 0.44, 0.36)
     sky.sky_material = sky_mat
     e.sky = sky
     # Keep the world readable at night on mobile screens without removing the night mood.
@@ -326,7 +326,7 @@ func _build_environment() -> void:
     sun.light_energy = 1.35
     # Short-range directional shadows keep the mobile renderer affordable.
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 62.0
+    sun.directional_shadow_max_distance = 88.0
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.shadow_bias = 0.055
     add_child(sun)
@@ -344,9 +344,9 @@ func _tributary_center_x(z: float) -> float:
 
 func _ground_height(x: float, z: float) -> float:
     # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
-    var broad := sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
-    var rolling := sin(x * 0.027 + z * 0.008) * 1.25 + cos(z * 0.031 - x * 0.006) * 1.05
-    var ridge := sin((x - z) * 0.019) * 0.65
+    var broad := sin(x * 0.009) * 3.8 + cos(z * 0.011) * 3.2 + sin((x + z) * 0.004) * 4.4
+    var rolling := sin(x * 0.027 + z * 0.008) * 1.65 + cos(z * 0.031 - x * 0.006) * 1.4
+    var ridge := sin((x - z) * 0.019) * 0.9
     # Both waterways are carved into the same height function used by the
     # terrain mesh, roads, props and character grounding.
     var river_distance := absf(x - _river_center_x(z))
@@ -503,12 +503,16 @@ func _create_terrain_mesh() -> ArrayMesh:
             uvs.append(Vector2(float(x_index) / GRID * 18.0, float(z_index) / GRID * 18.0))
             # Low-cost vertex colour variation gives the large terrain readable
             # grass, soil and exposed-rock regions without fragile mobile shaders.
-            var detail := sin(x * 0.021) * 0.5 + cos(z * 0.018) * 0.3 + sin((x + z) * 0.009) * 0.2
-            var grass := Color(0.24, 0.39, 0.18, 1.0).lerp(Color(0.34, 0.46, 0.22, 1.0), clampf(detail * 0.5 + 0.5, 0.0, 1.0))
-            var soil := Color(0.36, 0.32, 0.20, 1.0)
-            var rock := Color(0.39, 0.40, 0.35, 1.0)
-            var soil_mix := clampf((detail - 0.28) * 0.30, 0.0, 0.22)
-            var rock_mix := clampf((1.0 - normal.y) * 1.8, 0.0, 0.48)
+            # Multi-scale colour breakup prevents the island reading as one flat neon-green plane.
+            var broad_detail := sin(x * 0.0031 + z * 0.0017) * 0.5 + cos(z * 0.0043 - x * 0.0012) * 0.5
+            var medium_detail := sin(x * 0.021) * 0.34 + cos(z * 0.018) * 0.30 + sin((x + z) * 0.009) * 0.22
+            var fine_detail := sin(x * 0.083 + z * 0.047) * 0.07 + cos(z * 0.11 - x * 0.06) * 0.07
+            var detail := broad_detail * 0.58 + medium_detail * 0.34 + fine_detail
+            var grass := Color(0.16, 0.27, 0.12, 1.0).lerp(Color(0.29, 0.36, 0.17, 1.0), clampf(detail * 0.72 + 0.5, 0.0, 1.0))
+            var soil := Color(0.31, 0.27, 0.17, 1.0)
+            var rock := Color(0.34, 0.35, 0.32, 1.0)
+            var soil_mix := clampf((detail - 0.22) * 0.34, 0.0, 0.28)
+            var rock_mix := clampf((1.0 - normal.y) * 1.9, 0.0, 0.55)
             var terrain_color := grass.lerp(soil, soil_mix).lerp(rock, rock_mix)
             colors.append(terrain_color)
     for z_index in GRID:
