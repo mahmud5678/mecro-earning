@@ -32,10 +32,8 @@ jobs:
           echo "ANDROID_HOME=/usr/lib/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=/usr/lib/android-sdk" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
-          # Let Godot initialize fresh editor settings from JAVA_HOME/ANDROID_HOME.
-          rm -f "$HOME/.config/godot/editor_settings-4.tres"
+          rm -f "$HOME/.config/godot/editor_settings-4.4.tres"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          # HOME is already /github/home inside the build container.
           chmod 600 "$HOME/.android/debug.keystore"
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
@@ -46,7 +44,7 @@ jobs:
           set -eux
           GODOT_VERSION="4.4.1"
           mkdir -p /tmp/godot-templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          curl --fail --location --retry 3 --connect-timeout 20 --max-time 240             "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"             -o /tmp/godot-templates/templates.tpz
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 240 "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz" -o /tmp/godot-templates/templates.tpz
           unzip -q /tmp/godot-templates/templates.tpz -d /tmp/godot-templates/unpacked
           cp -a /tmp/godot-templates/unpacked/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
@@ -62,16 +60,15 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -d "$ANDROID_HOME/platforms/android-34"
           test -d "$ANDROID_HOME/build-tools/34.0.0"
-          # Initialize Godot's user config directory, then write the Android SDK paths explicitly.
           godot --headless --path . --editor --quit
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
-          test -s "$HOME/.config/godot/editor_settings-4.tres"
+          test -s "$HOME/.config/godot/editor_settings-4.4.tres"
           godot --headless --path . --verbose --export-debug "Android" build/mecro-wild-valley-debug.apk
           test -s build/mecro-wild-valley-debug.apk
 
