@@ -39,6 +39,10 @@ jobs:
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           EOF
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          # The export preset uses this stable path inside the Godot CI container.
+          mkdir -p /github/home/.android
+          cp "$HOME/.android/debug.keystore" /github/home/.android/debug.keystore
+          chmod 600 /github/home/.android/debug.keystore
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
 
