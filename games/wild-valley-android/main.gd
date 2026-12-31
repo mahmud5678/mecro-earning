@@ -204,6 +204,7 @@ var joy_base: ColorRect
 var joy_knob: ColorRect
 var hint: Label
 var limbs: Array[Node3D] = []
+var player_asset: Node3D
 var drive_target: Node3D
 var driving := false
 var fly_mode := false
@@ -1218,6 +1219,26 @@ func _build_player() -> void:
     pack_strap.position = Vector3(0.24, 1.32, -0.12)
     player.add_child(pack_strap)
 
+    # Prefer the imported, textured CC0 GLB character when the build pipeline
+    # has downloaded and imported it. Keep procedural fallback for offline/editor runs.
+    var character_resource := load("res://assets/characters/anime-man-character.glb")
+    if character_resource is PackedScene:
+        var character_instance := (character_resource as PackedScene).instantiate()
+        if character_instance is Node3D:
+            player_asset = character_instance as Node3D
+            player_asset.name = "ImportedAnimeRealisticCharacter"
+            player_asset.position = Vector3.ZERO
+            player_asset.scale = Vector3.ONE
+            player.add_child(player_asset)
+            for generated_part in player.get_children():
+                if generated_part is MeshInstance3D:
+                    generated_part.visible = false
+            for generated_limb in limbs:
+                generated_limb.visible = false
+            print("MECRO_ASSET: imported CC0 anime character GLB")
+    else:
+        push_warning("MECRO_ASSET: imported character unavailable; using procedural fallback")
+
     player.position = Vector3(0, _ground_height(0.0, 8.0) + 0.18, 8.0)
     pivot = Node3D.new()
     pivot.position = player.global_position + Vector3(0, 1.5, 0)
@@ -1438,6 +1459,8 @@ func _set_player_model_visible(show_model: bool) -> void:
             child.visible = show_model
     for limb in limbs:
         limb.visible = show_model
+    if player_asset != null and is_instance_valid(player_asset):
+        player_asset.visible = show_model
 
 func _build_weather_particles() -> void:
     var rain_mesh := BoxMesh.new()
