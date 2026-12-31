@@ -779,7 +779,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         var counts: Array = variant_counts[variant_index]
         for part_index in batches.size():
             var batch := batches[part_index] as MultiMesh
-            batch.instance_count = counts[part_index]
+            batch.visible_instance_count = counts[part_index]
             if counts[part_index] <= 0:
                 continue
             var model_batch := MultiMeshInstance3D.new()
