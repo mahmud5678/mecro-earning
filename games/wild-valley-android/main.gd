@@ -2,7 +2,7 @@ extends Node3D
 
 class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
-    const MAP_SIZE := 50000.0
+    const MAP_SIZE := 18000.0
 
     func _map_point(x: float, z: float, center: Vector2, scale: float) -> Vector2:
         return center + Vector2(x, -z) * scale
@@ -52,8 +52,15 @@ class WorldMapView extends Control:
         draw_polyline(coast, Color(0.55, 0.78, 0.78, 0.95), 2.4, true)
         draw_polyline(beach, Color(0.88, 0.80, 0.58, 0.9), 1.3, true)
 
-        # Broad natural biomes and shaded relief.
-        _ellipse(_map_point(-1120, 1120, center, scale), 105.0 * scale, 510.0 * scale, -0.55, Color(0.12, 0.27, 0.16, 0.82))
+        # Layered regional terrain: forest belts, farmland, wetlands and mountain foothills.
+        _ellipse(_map_point(-5200, 4200, center, scale), 1800.0 * scale, 2600.0 * scale, -0.55, Color(0.10, 0.25, 0.14, 0.88))
+        _ellipse(_map_point(6100, 3000, center, scale), 2100.0 * scale, 3000.0 * scale, 0.55, Color(0.12, 0.29, 0.16, 0.88))
+        _ellipse(_map_point(-4800, -4200, center, scale), 2400.0 * scale, 1900.0 * scale, 0.62, Color(0.13, 0.28, 0.17, 0.86))
+        _ellipse(_map_point(4800, -3900, center, scale), 2500.0 * scale, 2100.0 * scale, -0.42, Color(0.39, 0.36, 0.22, 0.82))
+        _ellipse(_map_point(0, 6200, center, scale), 4300.0 * scale, 1700.0 * scale, 0.0, Color(0.40, 0.39, 0.22, 0.80))
+        _ellipse(_map_point(-900, -400, center, scale), 5200.0 * scale, 3900.0 * scale, -0.2, Color(0.39, 0.48, 0.27, 0.34))
+        _ellipse(_map_point(2500, 1500, center, scale), 2200.0 * scale, 1500.0 * scale, 0.2, Color(0.62, 0.55, 0.31, 0.22))
+        _ellipse(_map_point(-6800, 500, center, scale), 1800.0 * scale, 1200.0 * scale, -0.4, Color(0.08, 0.28, 0.20, 0.72))
         _ellipse(_map_point(1280, 980, center, scale), 120.0 * scale, 590.0 * scale, 0.55, Color(0.13, 0.30, 0.17, 0.86))
         _ellipse(_map_point(-1450, -850, center, scale), 125.0 * scale, 480.0 * scale, 0.62, Color(0.12, 0.26, 0.17, 0.82))
         _ellipse(_map_point(1450, -1100, center, scale), 140.0 * scale, 420.0 * scale, -0.42, Color(0.37, 0.34, 0.22, 0.76))
@@ -61,9 +68,9 @@ class WorldMapView extends Control:
         _ellipse(_map_point(-300, -100, center, scale), 640.0 * scale, 390.0 * scale, -0.2, Color(0.39, 0.48, 0.27, 0.32))
 
         # Dense forest canopy symbols and terrain texture.
-        for i in 310:
-            var x := sin(float(i) * 91.7) * 2050.0
-            var z := cos(float(i) * 47.3) * 2050.0
+        for i in 780:
+            var x := sin(float(i) * 91.7) * 8200.0
+            var z := cos(float(i) * 47.3) * 8200.0
             var p := _map_point(x, z, center, scale)
             var forest := (Vector2(x + 1120, z - 1120).length() < 650.0 or Vector2(x - 1280, z - 980).length() < 700.0 or Vector2(x + 1450, z + 850).length() < 570.0)
             if forest:
@@ -74,9 +81,9 @@ class WorldMapView extends Control:
                 draw_circle(p, maxf(0.7, 1.8 * scale), Color(0.77, 0.72, 0.48, 0.18))
 
         # Mountain chains, rocky shadows and topographic contour rings.
-        for i in 52:
-            var angle := -2.85 + float(i) / 52.0 * 2.35
-            var radius := 1770.0 + float(i % 5) * 78.0
+        for i in 86:
+            var angle := -2.85 + float(i) / 86.0 * 2.35
+            var radius := 6900.0 + float(i % 5) * 310.0
             var wx := cos(angle) * radius
             var wz := sin(angle) * radius
             var peak := _map_point(wx, wz, center, scale)
@@ -90,12 +97,12 @@ class WorldMapView extends Control:
         # Main river and tributaries.
         var river := PackedVector2Array()
         var tributary := PackedVector2Array()
-        for i in 151:
-            var z := -2050.0 + float(i) * 27.3
-            river.append(_map_point(sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0, z, center, scale))
-        for i in 76:
-            var z := 1000.0 - float(i) * 24.0
-            tributary.append(_map_point(-980.0 + float(i) * 11.0 + sin(float(i) * 0.12) * 45.0, z, center, scale))
+        for i in 241:
+            var z := -10500.0 + float(i) * 87.5
+            river.append(_map_point(sin(z * 0.00028) * 2100.0 + sin(z * 0.0006) * 450.0, z, center, scale))
+        for i in 150:
+            var z := 7200.0 - float(i) * 96.0
+            tributary.append(_map_point(-4800.0 + float(i) * 62.0 + sin(float(i) * 0.12) * 450.0, z, center, scale))
         for i in range(1, river.size()):
             draw_line(river[i - 1], river[i], Color(0.025, 0.17, 0.23, 1.0), maxf(5.0, 42.0 * scale), true)
             draw_line(river[i - 1], river[i], Color(0.10, 0.48, 0.61, 1.0), maxf(3.0, 29.0 * scale), true)
@@ -106,14 +113,14 @@ class WorldMapView extends Control:
 
         # Main highways and smaller connecting roads.
         var roads := [
-            [Vector2(-2050, 80), Vector2(-1250, 10), Vector2(-500, -40), Vector2(250, 0), Vector2(1050, 240), Vector2(1900, 540)],
-            [Vector2(-260, -210), Vector2(340, 260), Vector2(760, 430)],
-            [Vector2(520, -440), Vector2(500, -680), Vector2(650, -1120)],
-            [Vector2(-570, 470), Vector2(-820, -500), Vector2(-1080, -1320)],
-            [Vector2(-850, 760), Vector2(-570, 470), Vector2(100, 650)],
-            [Vector2(-1450, 1350), Vector2(-850, 760), Vector2(-260, -210)],
-            [Vector2(760, 430), Vector2(1280, 980), Vector2(1720, 1550)],
-            [Vector2(-820, -500), Vector2(-1450, -850), Vector2(-1780, -1500)]
+            [Vector2(-8500, -900), Vector2(-5200, -450), Vector2(-1800, -250), Vector2(1800, 250), Vector2(5200, 1400), Vector2(8500, 2600)],
+            [Vector2(-260, -210), Vector2(340, 260), Vector2(760, 430), Vector2(4200, 3600), Vector2(5600, 4300)],
+            [Vector2(520, -440), Vector2(500, -680), Vector2(650, -1120), Vector2(1800, -3600), Vector2(4300, -5200)],
+            [Vector2(-570, 470), Vector2(-820, -500), Vector2(-1080, -1320), Vector2(-3600, -4200), Vector2(-6200, -6100)],
+            [Vector2(-850, 760), Vector2(-570, 470), Vector2(100, 650), Vector2(3000, 3600)],
+            [Vector2(-1450, 1350), Vector2(-850, 760), Vector2(-260, -210), Vector2(4200, 3600)],
+            [Vector2(760, 430), Vector2(1280, 980), Vector2(1720, 1550), Vector2(5600, 4300), Vector2(7800, 6800)],
+            [Vector2(-820, -500), Vector2(-1450, -850), Vector2(-1780, -1500), Vector2(-5000, -5200)]
         ]
         for road in roads:
             for j in range(1, road.size()):
@@ -139,7 +146,7 @@ class WorldMapView extends Control:
         draw_line(harbor + Vector2(-42, -8), harbor + Vector2(40, -8), Color(0.56, 0.39, 0.22, 1.0), maxf(2.0, 10.0 * scale), true)
 
         # Settlement clusters and building footprints.
-        var settlements := [[Vector2(-260, -210), 105.0], [Vector2(340, 260), 135.0], [Vector2(760, 430), 95.0], [Vector2(-820, -500), 90.0], [Vector2(-570, 470), 80.0], [Vector2(-1450, 1350), 100.0], [Vector2(1280, 980), 120.0]]
+        var settlements := [[Vector2(-260, -210), 280.0], [Vector2(340, 260), 340.0], [Vector2(760, 430), 230.0], [Vector2(-820, -500), 220.0], [Vector2(-570, 470), 200.0], [Vector2(-1450, 1350), 250.0], [Vector2(1280, 980), 280.0], [Vector2(4200, 3600), 1150.0], [Vector2(5600, 4300), 850.0], [Vector2(3000, 5200), 720.0]]
         for settlement in settlements:
             var sp := _map_point(settlement[0].x, settlement[0].y, center, scale)
             draw_circle(sp, settlement[1] * scale, Color(0.79, 0.69, 0.45, 0.17))
@@ -150,7 +157,7 @@ class WorldMapView extends Control:
                 draw_rect(Rect2(hp - footprint * 0.5, footprint), Color(0.88, 0.81, 0.64, 0.95))
                 draw_rect(Rect2(hp - footprint * 0.5 + Vector2(0.5, 0.5), footprint * 0.45), Color(0.36, 0.25, 0.17, 0.85))
 
-        var places := [[Vector2(-260, -210), "GREENFIELD", "VILLAGE"], [Vector2(340, 260), "RIVER TOWN", "MARKET"], [Vector2(520, -680), "AIRPORT", "RUNWAY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(760, 430), "EAST SETTLEMENT", "HOMES"], [Vector2(-820, -500), "HIGHLAND", "OUTPOST"], [Vector2(-1450, 1350), "PINE RIDGE", "FOREST VILLAGE"], [Vector2(1280, 980), "EASTERN FARMS", "FARMLAND"]]
+        var places := [[Vector2(-260, -210), "GREENFIELD", "VILLAGE"], [Vector2(340, 260), "RIVER TOWN", "MARKET"], [Vector2(520, -680), "AIRPORT", "RUNWAY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(760, 430), "EAST SETTLEMENT", "HOMES"], [Vector2(-820, -500), "HIGHLAND", "OUTPOST"], [Vector2(-1450, 1350), "PINE RIDGE", "FOREST VILLAGE"], [Vector2(1280, 980), "EASTERN FARMS", "FARMLAND"], [Vector2(4200, 3600), "WILD CITY", "METROPOLITAN"], [Vector2(5600, 4300), "EAST CITY", "DOWNTOWN"], [Vector2(3000, 5200), "AIRPORT CITY", "INDUSTRIAL"]]
         for place in places:
             var p: Vector2 = place[0]
             var marker := _map_point(p.x, p.y, center, scale)
@@ -175,7 +182,8 @@ class WorldMapView extends Control:
         draw_string(font, dot + Vector2(13, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
         draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.72, 0.84, 0.75, 0.65), false, 1.5)
         var sy := size.y - 20.0
-        draw_line(Vector2(20, sy), Vector2(170, sy), Color(0.94, 0.89, 0.70, 1.0), 2.0)
+        draw_string(font, Vector2(20, sy - 16), "REGIONAL VIEW • 18 KM  |  FULL WORLD: 50 KM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.89, 0.70, 1.0))
+        draw_line(Vector2(20, sy), Vector2(170, sy), Color(0.94, 0.89, 0.70, 1.0), 2.0
         draw_line(Vector2(20, sy - 5), Vector2(20, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_line(Vector2(170, sy - 5), Vector2(170, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_string(font, Vector2(178, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.91, 0.94, 0.83, 1.0))
@@ -230,6 +238,8 @@ var rain_particles: GPUParticles3D
 var snow_particles: GPUParticles3D
 var map_overlay: Control
 var map_view: WorldMapView
+var fly_up_button: Button
+var fly_down_button: Button
 
 var _loading_layer: CanvasLayer
 var _loading_label: Label
@@ -1354,23 +1364,25 @@ func _build_ui() -> void:
     joy_knob.position = Vector2(46, 46)
     joy_base.add_child(joy_knob)
 
-    var jump_btn := _make_button("JUMP", Vector2(-132, -184))
+    var jump_btn := _make_button("JUMP", Vector2(-92, -98))
     jump_btn.pressed.connect(_jump)
-    var run_btn := _make_button("RUN", Vector2(-132, -92))
+    var run_btn := _make_button("RUN", Vector2(-92, -184))
     run_btn.button_down.connect(func(): running = true)
     run_btn.button_up.connect(func(): running = false)
-    var drive_btn := _make_button("DRIVE", Vector2(-132, -270))
+    var drive_btn := _make_button("DRIVE", Vector2(-178, -184))
     drive_btn.pressed.connect(_toggle_driving)
-    var talk_btn := _make_button("TALK", Vector2(-252, -184))
+    var talk_btn := _make_button("TALK", Vector2(-178, -98))
     talk_btn.pressed.connect(_talk_to_nearest_npc)
-    var fly_btn := _make_button("FLY: OFF", Vector2(-252, -270))
+    var fly_btn := _make_button("FLY", Vector2(-92, -270))
     fly_btn.pressed.connect(_toggle_fly)
-    var fly_up_btn := _make_button("UP", Vector2(-372, -184))
-    fly_up_btn.button_down.connect(func(): fly_vertical = 1.0)
-    fly_up_btn.button_up.connect(func(): fly_vertical = 0.0)
-    var fly_down_btn := _make_button("DOWN", Vector2(-372, -92))
-    fly_down_btn.button_down.connect(func(): fly_vertical = -1.0)
-    fly_down_btn.button_up.connect(func(): fly_vertical = 0.0)
+    fly_up_button = _make_button("UP", Vector2(-178, -270))
+    fly_up_button.button_down.connect(func(): fly_vertical = 1.0)
+    fly_up_button.button_up.connect(func(): fly_vertical = 0.0)
+    fly_down_button = _make_button("DOWN", Vector2(-178, -270))
+    fly_down_button.button_down.connect(func(): fly_vertical = -1.0)
+    fly_down_button.button_up.connect(func(): fly_vertical = 0.0)
+    fly_up_button.visible = false
+    fly_down_button.visible = false
     mission_label = Label.new()
     mission_label.text = "MISSION: Find a person in a town and talk to them"
     mission_label.position = Vector2(20, 76)
@@ -1396,7 +1408,7 @@ func _build_ui() -> void:
     hint.add_theme_color_override("font_color", Color.WHITE)
     touch_ui.add_child(hint)
 
-    var map_btn := _make_button("MAP", Vector2(-252, -92))
+    var map_btn := _make_button("MAP", Vector2(-178, -270))
     map_btn.pressed.connect(_toggle_map)
     _build_map_overlay(layer)
 
@@ -1446,6 +1458,9 @@ func _build_map_overlay(layer: CanvasLayer) -> void:
 func _toggle_fly() -> void:
     fly_mode = not fly_mode
     fly_vertical = 0.0
+    if fly_up_button != null:
+        fly_up_button.visible = fly_mode
+        fly_down_button.visible = fly_mode
     if fly_mode:
         driving = false
         vehicle_speed = 0.0
@@ -1468,10 +1483,10 @@ func _toggle_map() -> void:
 func _make_button(text_value: String, offset: Vector2) -> Button:
     var b := Button.new()
     b.text = text_value
-    b.size = Vector2(104, 72)
+    b.size = Vector2(76, 76)
     b.position = offset
     b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    b.add_theme_font_size_override("font_size", 20)
+    b.add_theme_font_size_override("font_size", 13)
     b.add_theme_color_override("font_color", Color.WHITE)
     b.add_theme_stylebox_override("normal", _button_style(Color(0.05, 0.34, 0.27, 0.92)))
     b.add_theme_stylebox_override("pressed", _button_style(Color(0.12, 0.52, 0.38, 1.0)))
@@ -1481,10 +1496,10 @@ func _make_button(text_value: String, offset: Vector2) -> Button:
 func _button_style(color: Color) -> StyleBoxFlat:
     var st := StyleBoxFlat.new()
     st.bg_color = color
-    st.corner_radius_top_left = 18
-    st.corner_radius_top_right = 18
-    st.corner_radius_bottom_left = 18
-    st.corner_radius_bottom_right = 18
+    st.corner_radius_top_left = 38
+    st.corner_radius_top_right = 38
+    st.corner_radius_bottom_left = 38
+    st.corner_radius_bottom_right = 38
     st.border_width_left = 2
     st.border_width_right = 2
     st.border_width_top = 2
