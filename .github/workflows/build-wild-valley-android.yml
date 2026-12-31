@@ -20,6 +20,8 @@ jobs:
       - name: Download real CC0 3D character model
         run: |
           set -eux
+          apt-get update
+          apt-get install -y curl
           mkdir -p games/wild-valley-android/assets/characters
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "https://mint.gg/free-3d-models/download/anime-man-character.glb" -o games/wild-valley-android/assets/characters/anime-man-character.glb
           test -s games/wild-valley-android/assets/characters/anime-man-character.glb
