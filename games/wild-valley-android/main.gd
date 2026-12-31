@@ -189,6 +189,7 @@ var camera: Camera3D
 var sun: DirectionalLight3D
 var sky_mat: ProceduralSkyMaterial
 var elapsed := 0.0
+var gait_phase := 0.0
 var yaw := 0.0
 var pitch := -0.48
 var move_input := Vector2.ZERO
@@ -1503,13 +1504,18 @@ func _physics_process(delta: float) -> void:
         player.velocity.x = direction.x * speed
         player.velocity.z = direction.z * speed
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
+        # Alternate left/right legs and swing the opposite arm naturally.
+        gait_phase += delta * (11.5 if running else 7.2)
+        var gait_amount := 0.70 if running else 0.43
         for i in limbs.size():
-            limbs[i].rotation.x = sin(Time.get_ticks_msec() * 0.009 + (PI if i % 2 else 0.0)) * 0.48
+            var phase_offset := 0.0 if i == 0 or i == 3 else PI
+            limbs[i].rotation.x = sin(gait_phase + phase_offset) * gait_amount
     else:
         player.velocity.x = move_toward(player.velocity.x, 0.0, 18.0 * delta)
         player.velocity.z = move_toward(player.velocity.z, 0.0, 18.0 * delta)
+        gait_phase = 0.0
         for limb in limbs:
-            limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 3.0)
+            limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 4.5)
     if not player.is_on_floor():
         player.velocity.y -= 19.0 * delta
     else:
