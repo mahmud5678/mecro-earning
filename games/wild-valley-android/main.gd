@@ -648,7 +648,7 @@ func _create_water_ribbon(centerline: PackedVector3Array, half_width: float, hei
         var side := Vector2(-tangent.y, tangent.x)
         var center := centerline[i]
         for edge in [-1.0, 1.0]:
-            var xz := Vector2(center.x, center.z) + side * half_width * edge
+            var xz: Vector2 = Vector2(center.x, center.z) + side * half_width * edge
             vertices.append(Vector3(xz.x, _ground_height(xz.x, xz.y) + height_offset, xz.y))
             normals.append(Vector3.UP)
             uvs.append(Vector2(float(i) * 0.12, (edge + 1.0) * 0.5))
