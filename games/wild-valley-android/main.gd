@@ -662,7 +662,7 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
             var offset := Vector3(cos(angle) * 0.68, 4.1 + rng.randf_range(-0.35, 0.55), sin(angle) * 0.68) * scale_factor
             var crown_scale := rng.randf_range(0.78, 1.18) * scale_factor
             var crown_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(crown_scale, crown_scale * rng.randf_range(0.95, 1.25), crown_scale))
-            var crown_color := [Color(0.075, 0.20, 0.075), Color(0.12, 0.29, 0.105), Color(0.20, 0.36, 0.13), Color(0.10, 0.25, 0.12)][rng.randi_range(0, 3)]
+            var crown_color: Color = [Color(0.075, 0.20, 0.075), Color(0.12, 0.29, 0.105), Color(0.20, 0.36, 0.13), Color(0.10, 0.25, 0.12)][rng.randi_range(0, 3)]
             var crown_index_global := placed * 3 + crown_index
             crown_batch.set_instance_transform(crown_index_global, Transform3D(crown_basis, Vector3(x, ground, z) + offset))
             crown_batch.set_instance_color(crown_index_global, crown_color)
