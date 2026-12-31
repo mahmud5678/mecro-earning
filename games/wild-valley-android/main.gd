@@ -97,8 +97,8 @@ class WorldMapView extends Control:
             var z := 1000.0 - float(i) * 24.0
             tributary.append(_map_point(-980.0 + float(i) * 11.0 + sin(float(i) * 0.12) * 45.0, z, center, scale))
         for i in range(1, river.size()):
-            draw_line(river[i - 1], river[i], Color(0.025, 0.17, 0.23, 1.0), maxf(5.0, 34.0 * scale), true)
-            draw_line(river[i - 1], river[i], Color(0.10, 0.48, 0.61, 1.0), maxf(3.0, 23.0 * scale), true)
+            draw_line(river[i - 1], river[i], Color(0.025, 0.17, 0.23, 1.0), maxf(5.0, 42.0 * scale), true)
+            draw_line(river[i - 1], river[i], Color(0.10, 0.48, 0.61, 1.0), maxf(3.0, 29.0 * scale), true)
             draw_line(river[i - 1] + Vector2(0, -1), river[i] + Vector2(0, -1), Color(0.48, 0.76, 0.76, 0.35), maxf(1.0, 3.0 * scale), true)
         for i in range(1, tributary.size()):
             draw_line(tributary[i - 1], tributary[i], Color(0.025, 0.17, 0.23, 1.0), maxf(3.0, 20.0 * scale), true)
@@ -111,7 +111,7 @@ class WorldMapView extends Control:
             [Vector2(520, -440), Vector2(500, -680), Vector2(650, -1120)],
             [Vector2(-570, 470), Vector2(-820, -500), Vector2(-1080, -1320)],
             [Vector2(-850, 760), Vector2(-570, 470), Vector2(100, 650)],
-            [Vector2(-1400, 1350), Vector2(-850, 760), Vector2(-260, -210)],
+            [Vector2(-1450, 1350), Vector2(-850, 760), Vector2(-260, -210)],
             [Vector2(760, 430), Vector2(1280, 980), Vector2(1720, 1550)],
             [Vector2(-820, -500), Vector2(-1450, -850), Vector2(-1780, -1500)]
         ]
@@ -334,18 +334,27 @@ func _river_center_x(z: float) -> float:
     return sin(z * 0.0028) * 205.0 + sin(z * 0.006) * 45.0
 
 
+func _tributary_center_x(z: float) -> float:
+    var index := clampf((1000.0 - z) / 24.0, 0.0, 75.0)
+    return -980.0 + index * 11.0 + sin(index * 0.12) * 45.0
+
+
 func _ground_height(x: float, z: float) -> float:
     # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
     var broad := sin(x * 0.009) * 2.4 + cos(z * 0.011) * 2.0 + sin((x + z) * 0.004) * 3.2
     var rolling := sin(x * 0.027 + z * 0.008) * 1.25 + cos(z * 0.031 - x * 0.006) * 1.05
     var ridge := sin((x - z) * 0.019) * 0.65
-    # A shallow, continuous river valley is cut into the same height function
-    # used by the terrain mesh, roads, props and character grounding.
+    # Both waterways are carved into the same height function used by the
+    # terrain mesh, roads, props and character grounding.
     var river_distance := absf(x - _river_center_x(z))
-    var bank_t := clampf((river_distance - 22.0) / 30.0, 0.0, 1.0)
-    var bank_curve := bank_t * bank_t * (3.0 - 2.0 * bank_t)
-    var river_channel := 3.4 * (1.0 - bank_curve)
-    return broad + rolling + ridge - river_channel
+    var river_t := clampf((river_distance - 22.0) / 30.0, 0.0, 1.0)
+    var river_curve := river_t * river_t * (3.0 - 2.0 * river_t)
+    var main_channel := 3.4 * (1.0 - river_curve)
+    var tributary_distance := absf(x - _tributary_center_x(z))
+    var tributary_t := clampf((tributary_distance - 9.0) / 19.0, 0.0, 1.0)
+    var tributary_curve := tributary_t * tributary_t * (3.0 - 2.0 * tributary_t)
+    var tributary_channel := 1.9 * (1.0 - tributary_curve)
+    return broad + rolling + ridge - maxf(main_channel, tributary_channel)
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -643,6 +652,23 @@ func _add_river() -> void:
         var tangent_x := 0.0028 * 205.0 * cos(z * 0.0028) + 0.006 * 45.0 * cos(z * 0.006)
         water.rotation.y = atan2(tangent_x, 1.0)
         add_child(water)
+
+    # A narrower tributary shown on the world atlas also exists in the 3D world.
+    for i in 76:
+        var tributary_z := 1000.0 - float(i) * 24.0
+        var tributary_x := _tributary_center_x(tributary_z)
+        var stream := MeshInstance3D.new()
+        var stream_mesh := PlaneMesh.new()
+        stream_mesh.size = Vector2(18.0, 27.0)
+        stream_mesh.subdivide_width = 4
+        stream_mesh.subdivide_depth = 6
+        stream.mesh = stream_mesh
+        stream.material_override = water_mat
+        stream.position = Vector3(tributary_x, _ground_height(tributary_x, tributary_z) + 0.22, tributary_z)
+        var tributary_index := float(i)
+        var tributary_tangent := -(11.0 + 5.4 * cos(tributary_index * 0.12)) / 24.0
+        stream.rotation.y = atan2(tributary_tangent, 1.0)
+        add_child(stream)
 
 
 func _add_mountains() -> void:
