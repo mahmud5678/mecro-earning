@@ -310,7 +310,10 @@ func _build_environment() -> void:
     sky_mat.ground_horizon_color = Color(0.48, 0.55, 0.43)
     sky.sky_material = sky_mat
     e.sky = sky
-    e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    # Keep the world readable at night on mobile screens without removing the night mood.
+    e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    e.ambient_light_color = Color(0.48, 0.56, 0.70)
+    e.ambient_light_energy = 0.72
     e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     e.tonemap_exposure = 1.0
     e.fog_enabled = false
@@ -1428,10 +1431,12 @@ func _process(delta: float) -> void:
     var daylight: float = clampf((sin(sun_angle) + 0.10) / 0.55, 0.0, 1.0)
     sun.rotation_degrees = Vector3(-sin(sun_angle) * 65.0, phase * 360.0, 0)
     var weather_light := 0.62 if weather_state == 1 else (0.82 if weather_state == 2 else 1.0)
-    sun.light_energy = (0.12 + daylight * 1.35) * weather_light
-    sun.light_color = Color(1.0, 0.67 + daylight * 0.30, 0.48 + daylight * 0.50)
-    var sky_top := Color(0.015, 0.025, 0.07).lerp(Color(0.12, 0.34, 0.58), daylight)
-    var sky_horizon := Color(0.08, 0.10, 0.17).lerp(Color(0.68, 0.78, 0.77), daylight)
+    # Raise moonlit ambient visibility at night; keep daylight noticeably brighter.
+    game_environment.ambient_light_energy = 0.62 + daylight * 0.34
+    sun.light_energy = (0.28 + daylight * 1.20) * weather_light
+    sun.light_color = Color(0.68, 0.76, 1.0).lerp(Color(1.0, 0.88, 0.68), daylight)
+    var sky_top := Color(0.035, 0.055, 0.12).lerp(Color(0.12, 0.34, 0.58), daylight)
+    var sky_horizon := Color(0.10, 0.14, 0.23).lerp(Color(0.68, 0.78, 0.77), daylight)
     if weather_state == 1:
         sky_top = sky_top.lerp(Color(0.22, 0.27, 0.32), 0.48)
         sky_horizon = sky_horizon.lerp(Color(0.40, 0.46, 0.49), 0.42)
