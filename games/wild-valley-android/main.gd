@@ -35,22 +35,11 @@ class WorldMapView extends Control:
             var x := fposmod(float(i) * 113.0, size.x)
             draw_arc(Vector2(x, y), 8.0 + float(i % 5) * 3.0, 0.2, 2.7, 20, Color(0.40, 0.67, 0.72, 0.18), 1.0)
 
-        # Irregular island silhouette with beach, cliff edge and green interior.
-        var coast := PackedVector2Array()
-        var beach := PackedVector2Array()
-        var land := PackedVector2Array()
-        for i in 112:
-            var angle := TAU * float(i) / 112.0
-            var wave := 1.0 + 0.075 * sin(angle * 3.0 + 0.4) + 0.047 * cos(angle * 7.0) + 0.022 * sin(angle * 13.0)
-            var direction := Vector2(cos(angle), sin(angle))
-            coast.append(center + direction * side * 0.465 * wave)
-            beach.append(center + direction * side * 0.451 * wave)
-            land.append(center + direction * side * 0.432 * wave)
-        draw_colored_polygon(coast, Color(0.12, 0.36, 0.43, 1.0))
-        draw_colored_polygon(beach, Color(0.72, 0.66, 0.45, 1.0))
-        draw_colored_polygon(land, Color(0.28, 0.39, 0.23, 1.0))
-        draw_polyline(coast, Color(0.55, 0.78, 0.78, 0.95), 2.4, true)
-        draw_polyline(beach, Color(0.88, 0.80, 0.58, 0.9), 1.3, true)
+        # Regional topographic map: the view is zoomed into the populated inland district.
+        draw_rect(Rect2(Vector2(0, 0), size), Color(0.25, 0.36, 0.23, 1.0))
+        for band in 18:
+            var contour_y := float(band) * size.y / 18.0
+            draw_line(Vector2(0, contour_y), Vector2(size.x, contour_y), Color(0.73, 0.72, 0.49, 0.045), 1.0)
 
         # Layered regional terrain: forest belts, farmland, wetlands and mountain foothills.
         _ellipse(_map_point(-5200, 4200, center, scale), 1800.0 * scale, 2600.0 * scale, -0.55, Color(0.10, 0.25, 0.14, 0.88))
@@ -1373,12 +1362,12 @@ func _build_ui() -> void:
     drive_btn.pressed.connect(_toggle_driving)
     var talk_btn := _make_button("TALK", Vector2(-178, -98))
     talk_btn.pressed.connect(_talk_to_nearest_npc)
-    var fly_btn := _make_button("FLY", Vector2(-92, -270))
+    var fly_btn := _make_button("FLY", Vector2(-264, -184))
     fly_btn.pressed.connect(_toggle_fly)
-    fly_up_button = _make_button("UP", Vector2(-178, -270))
+    fly_up_button = _make_button("UP", Vector2(-264, -98))
     fly_up_button.button_down.connect(func(): fly_vertical = 1.0)
     fly_up_button.button_up.connect(func(): fly_vertical = 0.0)
-    fly_down_button = _make_button("DOWN", Vector2(-178, -270))
+    fly_down_button = _make_button("DOWN", Vector2(-264, -98))
     fly_down_button.button_down.connect(func(): fly_vertical = -1.0)
     fly_down_button.button_up.connect(func(): fly_vertical = 0.0)
     fly_up_button.visible = false
@@ -1408,7 +1397,7 @@ func _build_ui() -> void:
     hint.add_theme_color_override("font_color", Color.WHITE)
     touch_ui.add_child(hint)
 
-    var map_btn := _make_button("MAP", Vector2(-178, -270))
+    var map_btn := _make_button("MAP", Vector2(-264, -270))
     map_btn.pressed.connect(_toggle_map)
     _build_map_overlay(layer)
 
