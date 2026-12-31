@@ -17,11 +17,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate Godot project scripts
-        working-directory: games/wild-valley-android
+      - name: Download real CC0 3D character model
         run: |
           set -eux
-          godot --headless --path . --editor --quit
+          mkdir -p games/wild-valley-android/assets/characters
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "https://mint.gg/free-3d-models/download/anime-man-character.glb" -o games/wild-valley-android/assets/characters/anime-man-character.glb
+          test -s games/wild-valley-android/assets/characters/anime-man-character.glb
+          test "$(dd if=games/wild-valley-android/assets/characters/anime-man-character.glb bs=1 count=4 2>/dev/null)" = "glTF"
+          cat > games/wild-valley-android/assets/characters/ASSET_SOURCE.txt <<'EOF'
+          Anime Man Character 3D model
+          Source: https://mint.gg/free-3d-models/anime-man-character
+          Format: GLB with embedded textures
+          License: CC0 1.0 Universal
+          Original published mesh: 19,466 triangles, 3 embedded textures.
+          Downloaded at build time; source asset remains credited here.
+          EOF
 
       - name: Configure Android build environment
         timeout-minutes: 8
@@ -37,6 +47,12 @@ jobs:
           chmod 600 "$HOME/.android/debug.keystore"
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+
+      - name: Validate Godot project scripts
+        working-directory: games/wild-valley-android
+        run: |
+          set -eux
+          godot --headless --path . --editor --quit
 
       - name: Install Godot export templates
         timeout-minutes: 6
