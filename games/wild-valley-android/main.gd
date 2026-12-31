@@ -182,7 +182,7 @@ class WorldMapView extends Control:
         draw_string(font, Vector2(size.x - 185, sy + 5), "WILD VALLEY  •  WORLD ATLAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.79, 0.88, 0.80, 1.0))
 
 const WORLD_SIZE := 5200.0
-const TREE_COUNT := 180
+const TREE_COUNT := 560
 var player: CharacterBody3D
 var pivot: Node3D
 var camera: Camera3D
@@ -561,15 +561,9 @@ func _build_world() -> void:
 
     var rng := RandomNumberGenerator.new()
     rng.seed = 87421
-    for i in TREE_COUNT:
-        var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        if Vector2(x, z).length() < 38.0 or abs(x - sin(z * 0.004) * 70.0) < 24.0:
-            continue
-        _add_tree(Vector3(x, _ground_height(x, z), z), rng.randf_range(0.75, 1.5), rng)
-        if i > 0 and i % 30 == 0:
-            _set_loading_message("Growing forests... %d%%" % int(float(i) / float(TREE_COUNT) * 100.0))
-            await get_tree().process_frame
+    await _add_tree_forest(rng)
+    _set_loading_message("Forest canopy ready...")
+    await get_tree().process_frame
 
     _set_loading_message("Building rivers and mountain ranges...")
     await get_tree().process_frame
@@ -600,6 +594,89 @@ func _build_world() -> void:
     _add_ground_cover()
     _set_loading_message("Finishing world...")
     await get_tree().process_frame
+
+func _add_tree_forest(rng: RandomNumberGenerator) -> void:
+    # Render hundreds of trees in two batched draw calls instead of thousands
+    # of individual nodes. This improves Android startup and frame stability.
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.16
+    trunk_mesh.bottom_radius = 0.42
+    trunk_mesh.height = 4.8
+    trunk_mesh.radial_segments = 9
+    var trunk_mat := StandardMaterial3D.new()
+    trunk_mat.albedo_color = Color(0.22, 0.13, 0.075)
+    trunk_mat.roughness = 1.0
+    trunk_mesh.material = trunk_mat
+
+    var crown_mesh := SphereMesh.new()
+    crown_mesh.radius = 1.75
+    crown_mesh.height = 3.5
+    crown_mesh.radial_segments = 9
+    crown_mesh.rings = 6
+    var crown_mat := StandardMaterial3D.new()
+    crown_mat.albedo_color = Color(0.16, 0.31, 0.13)
+    crown_mat.roughness = 1.0
+    crown_mat.vertex_color_use_as_albedo = true
+    crown_mesh.material = crown_mat
+
+    var trunk_batch := MultiMesh.new()
+    trunk_batch.transform_format = MultiMesh.TRANSFORM_3D
+    trunk_batch.mesh = trunk_mesh
+    trunk_batch.instance_count = TREE_COUNT
+    var crown_batch := MultiMesh.new()
+    crown_batch.transform_format = MultiMesh.TRANSFORM_3D
+    crown_batch.use_colors = true
+    crown_batch.mesh = crown_mesh
+    crown_batch.instance_count = TREE_COUNT * 3
+
+    var placed := 0
+    var attempts := 0
+    while placed < TREE_COUNT and attempts < TREE_COUNT * 5:
+        attempts += 1
+        var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        var river_x := _river_center_x(z)
+        var blocked := absf(x - river_x) < 42.0
+        blocked = blocked or absf(x - _tributary_center_x(z)) < 28.0
+        blocked = blocked or absf(z) < 22.0
+        blocked = blocked or (absf(x - 520.0) < 280.0 and absf(z + 720.0) < 90.0)
+        blocked = blocked or Vector2(x + 850.0, z - 760.0).length() < 145.0
+        for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500), Vector2(-1450, 1350), Vector2(1280, 980)]:
+            if Vector2(x, z).distance_to(center) < 115.0:
+                blocked = true
+                break
+        if blocked:
+            continue
+
+        var scale_factor := rng.randf_range(0.78, 1.48)
+        var ground := _ground_height(x, z)
+        var trunk_basis := Basis.IDENTITY.scaled(Vector3(scale_factor, scale_factor, scale_factor))
+        trunk_batch.set_instance_transform(placed, Transform3D(trunk_basis, Vector3(x, ground + 2.4 * scale_factor, z)))
+        for crown_index in 3:
+            var angle := TAU * float(crown_index) / 3.0 + rng.randf_range(-0.35, 0.35)
+            var offset := Vector3(cos(angle) * 0.68, 4.1 + rng.randf_range(-0.35, 0.55), sin(angle) * 0.68) * scale_factor
+            var crown_scale := rng.randf_range(0.78, 1.18) * scale_factor
+            var crown_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(crown_scale, crown_scale * rng.randf_range(0.95, 1.25), crown_scale))
+            var crown_color := [Color(0.075, 0.20, 0.075), Color(0.12, 0.29, 0.105), Color(0.20, 0.36, 0.13), Color(0.10, 0.25, 0.12)][rng.randi_range(0, 3)]
+            var crown_index_global := placed * 3 + crown_index
+            crown_batch.set_instance_transform(crown_index_global, Transform3D(crown_basis, Vector3(x, ground, z) + offset))
+            crown_batch.set_instance_color(crown_index_global, crown_color)
+        placed += 1
+        if placed % 80 == 0:
+            _set_loading_message("Growing forest... %d / %d" % [placed, TREE_COUNT])
+            await get_tree().process_frame
+
+    trunk_batch.instance_count = placed
+    crown_batch.instance_count = placed * 3
+    var trunks := MultiMeshInstance3D.new()
+    trunks.name = "ForestTreeTrunks"
+    trunks.multimesh = trunk_batch
+    add_child(trunks)
+    var crowns := MultiMeshInstance3D.new()
+    crowns.name = "ForestTreeCanopies"
+    crowns.multimesh = crown_batch
+    add_child(crowns)
+
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
     var trunk := MeshInstance3D.new()
