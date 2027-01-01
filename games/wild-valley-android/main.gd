@@ -1563,9 +1563,9 @@ func _build_player() -> void:
             player_asset = character_instance as Node3D
             player_asset.name = "ImportedAnimeRealisticCharacter"
             player_asset.position = Vector3.ZERO
-            # Keep the model's authored forward direction aligned with the player body.
-            # A 180-degree child rotation made the character face backward.
-            player_asset.rotation.y = 0.0
+            # Movement is already forward; rotate only the visual mesh to face that direction.
+            # The imported GLB faces opposite to Godot's player forward (-Z).
+            player_asset.rotation.y = PI
             player_asset.scale = Vector3.ONE * 1.12
             player.add_child(player_asset)
             player_animation_player = _find_character_animation_player(player_asset)
