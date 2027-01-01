@@ -175,6 +175,7 @@ jobs:
       - name: Build debug APK
         timeout-minutes: 30
         working-directory: games/wild-valley-android
+        shell: bash
         run: |
           set -eux
           test -x "$JAVA_HOME/bin/java"
