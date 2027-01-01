@@ -1101,8 +1101,9 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
         var x := center.x + cos(angle) * radius
         var z := center.z + sin(angle) * radius
 
-        # Replace every fourth blockout house with a textured imported 3D building.
-        if not imported_buildings.is_empty() and i % 4 == 0:
+        # Replace every second blockout house with a textured imported 3D building.
+        # Across all settlements this doubles the real imported building count.
+        if not imported_buildings.is_empty() and i % 2 == 0:
             var building := imported_buildings[rng.randi_range(0, imported_buildings.size() - 1)].instantiate()
             if building is Node3D:
                 var building_node := building as Node3D
@@ -1111,6 +1112,9 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
                 building_node.scale = Vector3.ONE * scale_factor
                 building_node.rotation.y = rng.randf_range(0.0, TAU)
                 add_child(building_node)
+                if i > 0 and i % 20 == 0:
+                    _set_loading_message("Joining real 3D buildings... %d%%" % int(float(i) / float(count) * 100.0))
+                    await get_tree().process_frame
                 continue
 
         var w := rng.randf_range(8.0, 13.0) * scale_factor
