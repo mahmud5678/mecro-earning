@@ -161,6 +161,12 @@ jobs:
           echo "===== IMPORTING DOWNLOADED 3D ASSETS ====="
           set -o pipefail
           timeout 40m godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-import.log
+          echo "===== HEADLESS GAME STARTUP SMOKE TEST ====="
+          timeout 12m godot --headless --path . --quit-after 300 --verbose 2>&1 | tee /tmp/godot-runtime-smoke.log
+          if grep -E "SCRIPT ERROR:|Invalid call|Invalid get index|Attempt to call|ERROR:" /tmp/godot-runtime-smoke.log; then
+            echo "Runtime smoke test reported an error; refusing to package this build."
+            exit 1
+          fi
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
