@@ -228,6 +228,7 @@ class WorldMapView extends Control:
         draw_string(font, Vector2(178, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.91, 0.94, 0.83, 1.0))
         draw_string(font, Vector2(size.x - 185, sy + 5), "WILD VALLEY  •  WORLD ATLAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.79, 0.88, 0.80, 1.0))
 
+# 50 km open-world layout with imported, textured CC0 environment assets.
 const WORLD_SIZE := 50000.0
 const TREE_COUNT := 560
 var player: CharacterBody3D
