@@ -172,7 +172,7 @@ class WorldMapView extends Control:
         draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.72, 0.84, 0.75, 0.65), false, 1.5)
         var sy := size.y - 20.0
         draw_string(font, Vector2(20, sy - 16), "REGIONAL VIEW • 18 KM  |  FULL WORLD: 50 KM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.89, 0.70, 1.0))
-        draw_line(Vector2(20, sy), Vector2(170, sy), Color(0.94, 0.89, 0.70, 1.0), 2.0
+        draw_line(Vector2(20, sy), Vector2(170, sy), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_line(Vector2(20, sy - 5), Vector2(20, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_line(Vector2(170, sy - 5), Vector2(170, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_string(font, Vector2(178, sy + 5), "500 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.91, 0.94, 0.83, 1.0))
