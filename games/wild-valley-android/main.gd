@@ -3,6 +3,50 @@ extends Node3D
 class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
     const MAP_SIZE := 18000.0
+    var map_zoom := 1.0
+    var map_pan := Vector2.ZERO
+    var waypoint := Vector3.ZERO
+    var has_waypoint := false
+    var _dragging := false
+    var _last_pointer := Vector2.ZERO
+
+    func _gui_input(event: InputEvent) -> void:
+        if event is InputEventScreenTouch:
+            if event.pressed:
+                _dragging = true
+                _last_pointer = event.position
+            else:
+                _dragging = false
+        elif event is InputEventScreenDrag and _dragging:
+            map_pan += event.relative
+            map_pan.x = clampf(map_pan.x, -size.x * 0.8, size.x * 0.8)
+            map_pan.y = clampf(map_pan.y, -size.y * 0.8, size.y * 0.8)
+            _last_pointer = event.position
+            queue_redraw()
+        elif event is InputEventMouseButton:
+            if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+                map_zoom = minf(5.0, map_zoom * 1.18)
+                queue_redraw()
+            elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+                map_zoom = maxf(0.65, map_zoom / 1.18)
+                queue_redraw()
+            elif event.button_index == MOUSE_BUTTON_LEFT:
+                _dragging = event.pressed
+                _last_pointer = event.position
+                if not event.pressed:
+                    var side := minf(size.x - 34.0, size.y - 34.0)
+                    var scale := side / MAP_SIZE * map_zoom
+                    var center := size * 0.5 + map_pan
+                    var world_x := (event.position.x - center.x) / scale
+                    var world_z := -(event.position.y - center.y) / scale
+                    waypoint = Vector3(world_x, 0.0, world_z)
+                    has_waypoint = true
+                    queue_redraw()
+        elif event is InputEventMouseMotion and _dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+            map_pan += event.relative
+            map_pan.x = clampf(map_pan.x, -size.x * 0.8, size.x * 0.8)
+            map_pan.y = clampf(map_pan.y, -size.y * 0.8, size.y * 0.8)
+            queue_redraw()
 
     func _map_point(x: float, z: float, center: Vector2, scale: float) -> Vector2:
         return center + Vector2(x, -z) * scale
@@ -17,8 +61,8 @@ class WorldMapView extends Control:
 
     func _draw() -> void:
         var side := minf(size.x - 34.0, size.y - 34.0)
-        var scale := side / MAP_SIZE
-        var center := size * 0.5
+        var scale := side / MAP_SIZE * map_zoom
+        var center := size * 0.5 + map_pan
         var font := ThemeDB.fallback_font
 
         # Deep ocean, bathymetric rings and subtle nautical grid.
@@ -169,6 +213,12 @@ class WorldMapView extends Control:
         draw_arc(dot, 16.0, 0.0, TAU, 36, Color(0.42, 0.88, 1.0, 1.0), 2.0)
         draw_colored_polygon(PackedVector2Array([dot + Vector2(0, -13), dot + Vector2(9, 9), dot + Vector2(-9, 9)]), Color(1.0, 0.22, 0.16, 1.0))
         draw_string(font, dot + Vector2(13, 5), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+        if has_waypoint:
+            var target := _map_point(waypoint.x, waypoint.z, center, scale)
+            draw_line(dot, target, Color(1.0, 0.78, 0.20, 0.82), 2.0, true)
+            draw_circle(target, 13.0, Color(0.96, 0.25, 0.12, 0.95))
+            draw_arc(target, 19.0, 0.0, TAU, 36, Color(1.0, 0.91, 0.58, 1.0), 2.0)
+            draw_string(font, target + Vector2(17, -10), "DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
         draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.72, 0.84, 0.75, 0.65), false, 1.5)
         var sy := size.y - 20.0
         draw_string(font, Vector2(20, sy - 16), "REGIONAL VIEW • 18 KM  |  FULL WORLD: 50 KM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.89, 0.70, 1.0))
@@ -1685,7 +1735,7 @@ func _build_map_overlay(layer: CanvasLayer) -> void:
     map_overlay.add_child(map_view)
 
     var legend := Label.new()
-    legend.text = "YOU  •  SETTLEMENTS  •  RIVER  •  FOREST  •  MOUNTAIN  •  AIRPORT  •  HARBOR"
+    legend.text = "DRAG: MOVE MAP  •  TAP: SET DESTINATION  •  WHEEL: ZOOM  •  YOU / CITY / RIVER / AIRPORT / HARBOR"
     legend.position = Vector2(18, -48)
     legend.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
     legend.add_theme_font_size_override("font_size", 12)
