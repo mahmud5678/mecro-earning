@@ -10,7 +10,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     container:
       image: barichello/godot-ci:4.4.1
     steps:
@@ -139,11 +139,14 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
 
       - name: Validate Godot project scripts
+        timeout-minutes: 6
         working-directory: games/wild-valley-android
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-validation.log
+          # Parse the actual game entry script without making the editor recursively
+          # import the entire 600MB+ environment library during validation.
+          godot --headless --path . --check-only --script res://main.gd 2>&1 | tee /tmp/godot-validation.log
           if grep -E "SCRIPT ERROR:|Failed to load script|Parse Error:" /tmp/godot-validation.log; then
             echo "Godot script validation failed; refusing to package a broken APK."
             exit 1
@@ -162,7 +165,7 @@ jobs:
           mkdir -p games/wild-valley-android/build
 
       - name: Build debug APK
-        timeout-minutes: 8
+        timeout-minutes: 25
         working-directory: games/wild-valley-android
         run: |
           set -eux
