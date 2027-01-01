@@ -1376,11 +1376,12 @@ func _build_player() -> void:
     pack_strap.position = Vector3(0.24, 1.32, -0.12)
     player.add_child(pack_strap)
 
-    # Prefer the imported, textured CC0 GLB character when the build pipeline
-    # has downloaded and imported it. Keep procedural fallback for offline/editor runs.
+    # Use the downloaded, textured CC0 anime-human GLB as the actual player
+    # visual. Previously a valid static GLB was hidden, leaving only the crude
+    # procedural mannequin visible; that was the main reason the player looked
+    # like a robot. Prefer the animated pack, then the detailed static model.
     var character_resource: Resource = load("res://assets/characters/anime-man-character-animated.glb")
-    var has_animated_character := character_resource is PackedScene
-    if not has_animated_character:
+    if not character_resource is PackedScene:
         character_resource = load("res://assets/characters/anime-man-character.glb")
     if character_resource is PackedScene:
         var character_instance := (character_resource as PackedScene).instantiate()
@@ -1388,24 +1389,24 @@ func _build_player() -> void:
             player_asset = character_instance as Node3D
             player_asset.name = "ImportedAnimeRealisticCharacter"
             player_asset.position = Vector3.ZERO
-            player_asset.scale = Vector3.ONE
             player_asset.scale = Vector3.ONE * 0.95
             player.add_child(player_asset)
             player_animation_player = _find_character_animation_player(player_asset)
+            # Never show the primitive capsule/boxes over the real model.
+            for generated_part in player.get_children():
+                if generated_part is MeshInstance3D:
+                    generated_part.visible = false
+            for generated_limb in limbs:
+                generated_limb.visible = false
             if player_animation_player != null:
-                for generated_part in player.get_children():
-                    if generated_part is MeshInstance3D:
-                        generated_part.visible = false
-                for generated_limb in limbs:
-                    generated_limb.visible = false
-                print("MECRO_ASSET: imported animated CC0 anime character; clips=", player_animation_player.get_animation_list())
+                print("MECRO_ASSET: animated 3D anime human active; clips=", player_animation_player.get_animation_list())
                 _play_character_animation("idle")
             else:
-                # A static GLB must not hide the procedural animated fallback.
-                player_asset.visible = false
-                print("MECRO_ASSET: animated GLB unavailable; using visible procedural character fallback")
+                # Keep the real textured model visible even when its source has
+                # no rigged clips. Root motion still follows physics and gait.
+                print("MECRO_ASSET: detailed static 3D anime human active; procedural mannequin hidden")
     else:
-        push_warning("MECRO_ASSET: imported character unavailable; using procedural fallback")
+        push_warning("MECRO_ASSET: character GLB download/import failed; procedural fallback remains visible")
 
     player.position = Vector3(0, _ground_height(0.0, 8.0) + 0.18, 8.0)
     pivot = Node3D.new()
@@ -1995,13 +1996,21 @@ func _physics_process(delta: float) -> void:
             var phase_offset := 0.0 if i == 0 or i == 3 else PI
             limbs[i].rotation.x = sin(gait_phase + phase_offset) * gait_amount
         player.rotation.z = lerpf(player.rotation.z, -input_vec.x * 0.10, delta * 5.0)
-        player.position.y = _ground_height(player.position.x, player.position.z) + 0.18 + absf(sin(gait_phase * 2.0)) * (0.045 if running else 0.025)
+        # Whole-model weight shift keeps even a non-rigged imported character
+        # from gliding like a rigid mannequin; rigged GLBs also play walk/run clips.
+        if player_asset != null and player_animation_player == null:
+            player_asset.rotation.z = sin(gait_phase) * (0.035 if running else 0.022)
+            player_asset.rotation.x = cos(gait_phase * 2.0) * 0.018
+        player.position.y = _ground_height(player.position.x, player.position.z) + 0.18 + absf(sin(gait_phase * 2.0)) * (0.055 if running else 0.032)
     else:
         var ground_friction := 28.0 if player.is_on_floor() else 2.2
         player.velocity.x = move_toward(player.velocity.x, 0.0, ground_friction * delta)
         player.velocity.z = move_toward(player.velocity.z, 0.0, ground_friction * delta)
         gait_phase = 0.0
         player.rotation.z = lerpf(player.rotation.z, 0.0, delta * 5.0)
+        if player_asset != null and player_animation_player == null:
+            player_asset.rotation.z = lerpf(player_asset.rotation.z, 0.0, delta * 4.0)
+            player_asset.rotation.x = lerpf(player_asset.rotation.x, 0.0, delta * 4.0)
         for limb in limbs:
             limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 5.5)
     if not player.is_on_floor():
