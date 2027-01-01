@@ -414,12 +414,34 @@ func _ground_height(x: float, z: float) -> float:
     var tributary_channel := 19.0 * (1.0 - tributary_curve)
     return _terrain_base_height(x, z) - maxf(main_channel, tributary_channel)
 
+func _terrain_surface_height(x: float, z: float) -> float:
+    # Match the actual 256x256 terrain collision triangles, not the continuous
+    # height function. Roads and the player otherwise drift through the coarse mesh.
+    const GRID := 256.0
+    var half := WORLD_SIZE * 0.5
+    var step := WORLD_SIZE / GRID
+    var gx := clampf((x + half) / step, 0.0, GRID - 0.0001)
+    var gz := clampf((z + half) / step, 0.0, GRID - 0.0001)
+    var ix := int(floor(gx))
+    var iz := int(floor(gz))
+    var fx := gx - float(ix)
+    var fz := gz - float(iz)
+    var x0 := -half + float(ix) * step
+    var z0 := -half + float(iz) * step
+    var h00 := _ground_height(x0, z0)
+    var h10 := _ground_height(x0 + step, z0)
+    var h01 := _ground_height(x0, z0 + step)
+    var h11 := _ground_height(x0 + step, z0 + step)
+    if fx + fz <= 1.0:
+        return h00 + fx * (h10 - h00) + fz * (h01 - h00)
+    return h10 * (1.0 - fz) + h11 * (fx + fz - 1.0) + h01 * (1.0 - fx)
+
 func _road_height(x: float, z: float) -> float:
-    # Raise the main highway smoothly over the river so its road surface meets
-    # the bridge deck instead of following the deeply carved river bed.
+    # Follow the rendered/collidable terrain triangles exactly. The bridge
+    # ramp lifts the road smoothly to the raised deck across the river.
     var river_distance := absf(x - _river_center_x(z))
     var bridge_ramp := 1.0 - smoothstep(56.0, 310.0, river_distance)
-    return _ground_height(x, z) + 34.0 * bridge_ramp
+    return _terrain_surface_height(x, z) + 34.0 * bridge_ramp
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -1247,6 +1269,8 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
+    player.floor_snap_length = 0.55
+    player.floor_max_angle = deg_to_rad(50.0)
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
     capsule.radius = 0.34
@@ -1539,7 +1563,7 @@ func _build_player() -> void:
             player_asset = character_instance as Node3D
             player_asset.name = "ImportedAnimeRealisticCharacter"
             player_asset.position = Vector3.ZERO
-            player_asset.scale = Vector3.ONE * 0.95
+            player_asset.scale = Vector3.ONE * 1.12
             player.add_child(player_asset)
             player_animation_player = _find_character_animation_player(player_asset)
             # Never show the primitive capsule/boxes over the real model.
@@ -1558,13 +1582,14 @@ func _build_player() -> void:
     else:
         push_warning("MECRO_ASSET: character GLB download/import failed; procedural fallback remains visible")
 
-    player.position = Vector3(0, _ground_height(0.0, 8.0) + 0.18, 8.0)
+    player.position = Vector3(0, _terrain_surface_height(0.0, 8.0) + 0.06, 8.0)
     pivot = Node3D.new()
     pivot.position = player.global_position + Vector3(0, 1.5, 0)
     add_child(pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 2.8, 6.5)
-    camera.rotation.x = -0.48
+    camera.position = Vector3(0, 2.25, 4.55)
+    camera.rotation.x = -0.42
+    camera.fov = 68.0
     camera.far = 6000.0
     camera.current = true
     pivot.add_child(camera)
@@ -1662,10 +1687,10 @@ func _build_ui() -> void:
     talk_btn.pressed.connect(_talk_to_nearest_npc)
     var fly_btn := _make_button("FLY", Vector2(-264, -184))
     fly_btn.pressed.connect(_toggle_fly)
-    fly_up_button = _make_button("UP", Vector2(-264, -98))
+    fly_up_button = _make_button("UP", Vector2(-350, -184))
     fly_up_button.button_down.connect(func(): fly_vertical = 1.0)
     fly_up_button.button_up.connect(func(): fly_vertical = 0.0)
-    fly_down_button = _make_button("DOWN", Vector2(-264, -98))
+    fly_down_button = _make_button("DOWN", Vector2(-350, -98))
     fly_down_button.button_down.connect(func(): fly_vertical = -1.0)
     fly_down_button.button_up.connect(func(): fly_vertical = 0.0)
     fly_up_button.visible = false
@@ -2167,7 +2192,6 @@ func _physics_process(delta: float) -> void:
         if player_asset != null and player_animation_player == null:
             player_asset.rotation.z = sin(gait_phase) * (0.035 if running else 0.022)
             player_asset.rotation.x = cos(gait_phase * 2.0) * 0.018
-        player.position.y = _ground_height(player.position.x, player.position.z) + 0.18 + absf(sin(gait_phase * 2.0)) * (0.055 if running else 0.032)
     else:
         var ground_friction := 28.0 if player.is_on_floor() else 2.2
         player.velocity.x = move_toward(player.velocity.x, 0.0, ground_friction * delta)
@@ -2184,6 +2208,12 @@ func _physics_process(delta: float) -> void:
     else:
         player.velocity.y = maxf(player.velocity.y, 0.0)
     player.move_and_slide()
+    # Recover safely if a terrain seam or steep edge ever drops the capsule
+    # below the sampled collision surface; normal movement remains physics-driven.
+    var safe_floor_y := _terrain_surface_height(player.global_position.x, player.global_position.z)
+    if player.global_position.y < safe_floor_y - 4.0:
+        player.global_position.y = safe_floor_y + 0.08
+        player.velocity.y = 0.0
     if not player.is_on_floor():
         _play_character_animation("jump")
     elif direction.length() > 0.05:
