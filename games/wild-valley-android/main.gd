@@ -230,7 +230,7 @@ class WorldMapView extends Control:
 
 # 50 km open-world layout with imported, textured CC0 environment assets.
 const WORLD_SIZE := 50000.0
-const TREE_COUNT := 560
+const TREE_COUNT := 420
 var player: CharacterBody3D
 var pivot: Node3D
 var camera: Camera3D
@@ -832,7 +832,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
             var batch := MultiMesh.new()
             batch.transform_format = MultiMesh.TRANSFORM_3D
             batch.mesh = part["mesh"] as Mesh
-            batch.instance_count = 2400
+            batch.instance_count = 900
             batches.append(batch)
             counts.append(0)
         variant_parts.append(parts)
@@ -845,7 +845,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
 
     var placed := 0
     var attempts := 0
-    while placed < 2400 and attempts < 12000:
+    while placed < 900 and attempts < 4500:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
@@ -888,7 +888,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         variant_counts[variant_index] = counts
         placed += 1
         if placed % 100 == 0:
-            _set_loading_message("Mixing 6 CC0 tree species... %d / 2400" % placed)
+            _set_loading_message("Mixing 6 CC0 tree species... %d / 900" % placed)
             await get_tree().process_frame
 
     for variant_index in variant_batches.size():
@@ -930,13 +930,13 @@ func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
         var batch := MultiMesh.new()
         batch.transform_format = MultiMesh.TRANSFORM_3D
         batch.mesh = part["mesh"] as Mesh
-        batch.instance_count = 2000
+        batch.instance_count = 650
         batches.append(batch)
         counts.append(0)
 
     var placed := 0
     var attempts := 0
-    while placed < 2000 and attempts < 11000:
+    while placed < 650 and attempts < 3600:
         attempts += 1
         # Put undergrowth in forest belts and around the wooded outskirts,
         # but leave roads, rivers, runway and settlement entrances clear.
@@ -979,7 +979,7 @@ func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
             counts[part_index] += 1
         placed += 1
         if placed % 150 == 0:
-            _set_loading_message("Joining real 3D bush assets... %d / 2000" % placed)
+            _set_loading_message("Joining real 3D bush assets... %d / 650" % placed)
             await get_tree().process_frame
 
     for part_index in batches.size():
@@ -2424,7 +2424,7 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
     # Split long routes into short terrain-following sections so roads do not
     # float above ridges or disappear beneath valleys.
     var horizontal_length := Vector2(finish.x - start.x, finish.z - start.z).length()
-    var segment_spacing := 60.0 if width >= 18.0 else 6.0
+    var segment_spacing := 42.0
     var steps := maxi(1, int(ceil(horizontal_length / segment_spacing)))
     var road_material := _make_surface_mat(color, 0.22, 0.98)
     var stripe_material := _make_mat(Color(0.88, 0.82, 0.57))
@@ -2499,7 +2499,7 @@ func _add_megacity(rng: RandomNumberGenerator) -> void:
         for x in district_axis:
             district_index += 1
             var center := Vector3(x, _ground_height(x, z), z)
-            var building_count := 54 if district_index % 3 != 0 else 62
+            var building_count := 28 if district_index % 3 != 0 else 34
             await _add_settlement(center, building_count, 2.45 + float(district_index % 4) * 0.18, rng)
             _set_loading_message("Building connected megacity districts... %d / 16" % district_index)
             await get_tree().process_frame
