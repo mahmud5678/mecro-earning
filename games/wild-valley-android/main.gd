@@ -2333,6 +2333,29 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
         stripe.rotation = road.rotation
         add_child(stripe)
 
+        # Raised sidewalks on urban streets, with matching physical collision.
+        if width >= 11.5 and width <= 12.5:
+            var road_right := road.global_basis.x.normalized()
+            for side in [-1.0, 1.0]:
+                var sidewalk := MeshInstance3D.new()
+                var sidewalk_mesh := BoxMesh.new()
+                sidewalk_mesh.size = Vector3(2.2, 0.32, segment_length)
+                sidewalk.mesh = sidewalk_mesh
+                sidewalk.material_override = _make_surface_mat(Color(0.43, 0.44, 0.41), 0.12, 0.96)
+                sidewalk.position = mid + road_right * side * (width * 0.5 + 1.1) + Vector3(0.0, 0.19, 0.0)
+                sidewalk.rotation = road.rotation
+                add_child(sidewalk)
+                var walk_body := StaticBody3D.new()
+                walk_body.name = "UrbanSidewalkCollision"
+                var walk_collision := CollisionShape3D.new()
+                var walk_shape := BoxShape3D.new()
+                walk_shape.size = Vector3(2.2, 0.32, segment_length)
+                walk_collision.shape = walk_shape
+                walk_body.add_child(walk_collision)
+                walk_body.position = sidewalk.position
+                walk_body.rotation = sidewalk.rotation
+                add_child(walk_body)
+
 func _add_roads() -> void:
     var asphalt := Color(0.105, 0.12, 0.115)
     # Main cross-island highway and all branches match the atlas coordinates.
@@ -2344,11 +2367,21 @@ func _add_roads() -> void:
         [Vector3(-850, 0, 760), Vector3(-570, 0, 470), Vector3(100, 0, 650)],
         [Vector3(-1450, 0, 1350), Vector3(-850, 0, 760), Vector3(-260, 0, -210)],
         [Vector3(760, 0, 430), Vector3(1280, 0, 980), Vector3(1720, 0, 1550)],
-        [Vector3(-820, 0, -500), Vector3(-1450, 0, -850), Vector3(-1780, 0, -1500)]
+        [Vector3(-820, 0, -500), Vector3(-1450, 0, -850), Vector3(-1780, 0, -1500)],
+        # Connected urban street grids for the three metro districts.
+        [Vector3(3850, 0, 3600), Vector3(4550, 0, 3600), Vector3(5250, 0, 3600), Vector3(5950, 0, 3600)],
+        [Vector3(3850, 0, 4050), Vector3(4550, 0, 4050), Vector3(5250, 0, 4050), Vector3(5950, 0, 4050)],
+        [Vector3(4200, 0, 3300), Vector3(4200, 0, 3850), Vector3(4200, 0, 4400)],
+        [Vector3(4900, 0, 3300), Vector3(4900, 0, 3850), Vector3(4900, 0, 4400)],
+        [Vector3(5600, 0, 3300), Vector3(5600, 0, 3850), Vector3(5600, 0, 4400)],
+        [Vector3(5150, 0, 4300), Vector3(5750, 0, 4300), Vector3(6350, 0, 4300)],
+        [Vector3(2800, 0, 5200), Vector3(3500, 0, 5200), Vector3(4200, 0, 5200)],
+        [Vector3(3200, 0, 4750), Vector3(3200, 0, 5350), Vector3(3200, 0, 5900)],
+        [Vector3(3900, 0, 4750), Vector3(3900, 0, 5350), Vector3(3900, 0, 5900)]
     ]
     for route in routes:
         for j in range(1, route.size()):
-            var width := 14.0 if route == routes[0] else 9.0
+            var width := 14.0 if route == routes[0] else (12.0 if route.size() >= 3 and route[0].x > 2500.0 else 9.0)
             _add_road_segment(route[j - 1], route[j], width, asphalt)
 
 func _add_farm_fields() -> void:
