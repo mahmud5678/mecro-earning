@@ -719,11 +719,10 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        # Concentrate most vegetation around the populated playable region;
-        # retain a smaller outer-world population so the 50 km map is not empty.
-        if rng.randf() < 0.78:
-            x = rng.randf_range(-6500.0, 6500.0)
-            z = rng.randf_range(-6500.0, 6500.0)
+        # Keep the 30 km city clear and reserve the outer 20 km wilderness
+        # belt for continuous forest, foothills and mountain approaches.
+        if Vector2(x, z).length() < 15000.0:
+            continue
         var river_x := _river_center_x(z)
         var blocked := absf(x - river_x) < 42.0
         blocked = blocked or absf(x - _tributary_center_x(z)) < 28.0
@@ -1048,7 +1047,7 @@ func _add_river() -> void:
     var water_mat := _make_water_material()
     var main_line := PackedVector3Array()
     for i in range(411):
-        var z := -2050.0 + float(i) * 10.0
+        var z := -20500.0 + float(i) * 100.0
         main_line.append(Vector3(_river_center_x(z), 0.0, z))
     var main_water := MeshInstance3D.new()
     main_water.name = "ContinuousMainRiver"
@@ -1061,7 +1060,7 @@ func _add_river() -> void:
     # The tributary uses the same continuous-ribbon method, without tile gaps.
     var tributary_line := PackedVector3Array()
     for i in range(181):
-        var z := 1000.0 - float(i) * 10.0
+        var z := 10000.0 - float(i) * 100.0
         tributary_line.append(Vector3(_tributary_center_x(z), 0.0, z))
     var tributary_water := MeshInstance3D.new()
     tributary_water.name = "ContinuousTributary"
@@ -1080,8 +1079,8 @@ func _add_mountains() -> void:
     var snow_material := _make_mat(Color(0.72, 0.78, 0.76), 0.94)
 
     for i in 46:
-        var x := -1840.0 + float(i) * 80.0 + rng.randf_range(-24.0, 24.0)
-        var z := -1690.0 + sin(float(i) * 0.31) * 145.0 + rng.randf_range(-45.0, 45.0)
+        var x := 14500.0 + float(i) * 210.0 + rng.randf_range(-90.0, 90.0)
+        var z := 16500.0 + sin(float(i) * 0.31) * 1450.0 + rng.randf_range(-450.0, 450.0)
         var h := rng.randf_range(95.0, 225.0)
         var mountain := MeshInstance3D.new()
         var mesh := PrismMesh.new()
@@ -1127,8 +1126,8 @@ func _add_mountains() -> void:
 
     # A secondary highland chain behind Highland Outpost.
     for i in 13:
-        var x := -1120.0 + float(i) * 48.0
-        var z := -640.0 + sin(float(i) * 0.42) * 85.0
+        var x := -20500.0 + float(i) * 125.0
+        var z := 14500.0 + sin(float(i) * 0.42) * 1100.0
         var h := rng.randf_range(65.0, 125.0)
         var peak := MeshInstance3D.new()
         var peak_mesh := PrismMesh.new()
