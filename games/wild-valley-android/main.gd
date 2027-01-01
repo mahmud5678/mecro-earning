@@ -1873,7 +1873,7 @@ func _toggle_driving() -> void:
     else:
         driving = false
         _set_player_model_visible(true)
-        player.global_position = drive_target.global_position + Vector3(0, 0, 4)
+        player.global_position = drive_target.global_position + drive_target.global_basis.x * 3.2 + Vector3(0, 1.0, 0)
         vehicle_speed = 0.0
         vehicle_label.text = "Walk near the red car and tap DRIVE"
 
@@ -1952,26 +1952,19 @@ func _physics_process(delta: float) -> void:
         pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
     if driving:
-        pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         var steer := input_vec.x
         var throttle := -input_vec.y
-        vehicle_speed = move_toward(vehicle_speed, throttle * 34.0, (22.0 if absf(throttle) > 0.05 else 8.5) * delta)
-        var car_body := drive_target as CharacterBody3D
+        var car_body := drive_target as VehicleBody3D
         if car_body != null:
-            var steering_factor := clampf(absf(vehicle_speed) / 8.0, 0.12, 1.0)
-            car_body.rotation.y -= steer * delta * (0.62 + steering_factor * 0.92) * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0)
-            var forward_velocity := -car_body.global_basis.z * vehicle_speed
-            car_body.velocity.x = forward_velocity.x
-            car_body.velocity.z = forward_velocity.z
-            car_body.velocity.y -= 24.0 * delta
-            car_body.move_and_slide()
-            var floor_y := _ground_height(car_body.global_position.x, car_body.global_position.z)
-            if car_body.global_position.y < floor_y:
-                car_body.global_position.y = floor_y
-                car_body.velocity.y = 0.0
-            player.global_position = car_body.global_position + Vector3(0.0, 0.9, 0.0)
+            # Steering is applied to the front VehicleWheel3D pair. Engine and
+            # brake forces are simulated by the native rigid-body vehicle solver.
+            car_body.steering = steer * 0.48
+            car_body.engine_force = throttle * 1850.0
+            car_body.brake = 0.0 if absf(throttle) > 0.08 else 22.0
+            vehicle_speed = car_body.linear_velocity.length()
+            player.global_position = car_body.global_position + Vector3(0.0, 1.0, 0.0)
+            pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         _play_character_animation("idle")
-        pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
         return
     var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
     var right := Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -2414,22 +2407,43 @@ func _add_showcase_vehicles() -> void:
     _add_bike(Vector3(110, 0, 20))
     
 func _add_car(pos: Vector3, paint: Color) -> Node3D:
-    # CharacterBody3D gives the car a collision hull and slide response against
-    # the world instead of moving a visual-only Node3D through obstacles.
-    var root := CharacterBody3D.new()
-    root.name = "PhysicsCar"
-    root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
-    root.floor_snap_length = 0.45
-    root.floor_max_angle = deg_to_rad(48.0)
+    # Native VehicleBody3D uses four raycast suspension wheels, engine force,
+    # steering and tyre friction instead of scripted CharacterBody translation.
+    var root := VehicleBody3D.new()
+    root.name = "FourWheelPhysicsCar"
+    root.mass = 1250.0
+    root.position = Vector3(pos.x, _ground_height(pos.x, pos.z) + 0.78, pos.z)
+    root.linear_damp = 0.12
+    root.angular_damp = 1.8
+    root.can_sleep = false
+
     var hull := CollisionShape3D.new()
     var hull_shape := BoxShape3D.new()
-    hull_shape.size = Vector3(2.8, 1.55, 5.6)
+    hull_shape.size = Vector3(2.45, 0.82, 4.9)
     hull.shape = hull_shape
-    hull.position.y = 0.85
+    hull.position = Vector3(0.0, 0.05, 0.0)
     root.add_child(hull)
+
+    for axle_z in [-1.62, 1.62]:
+        for side_x in [-1.02, 1.02]:
+            var wheel := VehicleWheel3D.new()
+            wheel.name = ("Front" if axle_z < 0.0 else "Rear") + ("Left" if side_x < 0.0 else "Right") + "Suspension"
+            wheel.position = Vector3(side_x, -0.28, axle_z)
+            wheel.wheel_radius = 0.43
+            wheel.wheel_rest_length = 0.24
+            wheel.suspension_travel = 0.18
+            wheel.suspension_stiffness = 28.0
+            wheel.damping_compression = 4.2
+            wheel.damping_relaxation = 5.0
+            wheel.wheel_friction_slip = 3.2
+            wheel.wheel_roll_influence = 0.08
+            wheel.use_as_traction = true
+            wheel.use_as_steering = axle_z < 0.0
+            root.add_child(wheel)
     add_child(root)
 
-    # Rotate through five textured CC0 realistic vehicle models.
+    # Rotate through five imported CC0 vehicle models; the same physical chassis
+    # and suspension are retained regardless of which visual asset is available.
     var vehicle_models := [
         "res://assets/vehicles/red-sports-car.glb",
         "res://assets/vehicles/supercar.glb",
@@ -2445,37 +2459,25 @@ func _add_car(pos: Vector3, paint: Color) -> Node3D:
         if vehicle_instance is Node3D:
             var vehicle_node := vehicle_instance as Node3D
             vehicle_node.name = "ImportedCC0RealisticVehicle"
-            vehicle_node.position = Vector3.ZERO
+            vehicle_node.position = Vector3(0.0, -0.18, 0.0)
             vehicle_node.scale = Vector3.ONE * 2.5
             root.add_child(vehicle_node)
             return root
 
     var body := MeshInstance3D.new()
     var bm := BoxMesh.new()
-    bm.size = Vector3(5.0, 1.35, 2.35)
+    bm.size = Vector3(2.3, 0.75, 4.6)
     body.mesh = bm
     body.material_override = _make_mat(paint, 0.35)
-    body.position.y = 1.0
+    body.position.y = 0.25
     root.add_child(body)
     var cabin := MeshInstance3D.new()
     var cm := BoxMesh.new()
-    cm.size = Vector3(2.6, 1.0, 2.0)
+    cm.size = Vector3(1.65, 0.78, 2.05)
     cabin.mesh = cm
     cabin.material_override = _make_mat(Color(0.12, 0.22, 0.27, 0.82), 0.2)
-    cabin.position = Vector3(-0.25, 2.05, 0)
+    cabin.position = Vector3(0.0, 0.92, 0.0)
     root.add_child(cabin)
-    for x in [-1.6, 1.6]:
-        for z in [-1.22, 1.22]:
-            var wheel := MeshInstance3D.new()
-            var w := CylinderMesh.new()
-            w.top_radius = 0.48
-            w.bottom_radius = 0.48
-            w.height = 0.28
-            wheel.mesh = w
-            wheel.material_override = _make_mat(Color(0.035, 0.04, 0.04))
-            wheel.rotation.x = PI * 0.5
-            wheel.position = Vector3(x, 0.55, z)
-            root.add_child(wheel)
     return root
 
 func _add_bike(pos: Vector3) -> void:
