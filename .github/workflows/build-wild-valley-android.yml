@@ -21,7 +21,7 @@ jobs:
         run: |
           set -eux
           apt-get update
-          apt-get install -y curl
+          apt-get install -y curl git
           mkdir -p games/wild-valley-android/assets/characters
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "https://mint.gg/free-3d-models/download/anime-man-character.glb" -o games/wild-valley-android/assets/characters/anime-man-character.glb
           test -s games/wild-valley-android/assets/characters/anime-man-character.glb
@@ -182,6 +182,13 @@ jobs:
           test -s "$HOME/.config/godot/editor_settings-4.4.tres"
           godot --headless --path . --verbose --export-debug "Android" build/mecro-wild-valley-debug.apk
           test -s build/mecro-wild-valley-debug.apk
+          echo "===== WILD VALLEY BUILD SIZE ====="
+          du -h build/mecro-wild-valley-debug.apk
+          ls -lh build/mecro-wild-valley-debug.apk
+          echo "===== IMPORTED CC0 ASSET COUNTS ====="
+          find assets -type f -name '*.glb' | wc -l
+          find assets/library/environment/vegetation -type f -name '*.glb' | wc -l
+          du -sh assets/library
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
