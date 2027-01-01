@@ -2163,9 +2163,15 @@ func _physics_process(delta: float) -> void:
         if car_body != null:
             # Steering is applied to the front VehicleWheel3D pair. Engine and
             # brake forces are simulated by the native rigid-body vehicle solver.
-            car_body.steering = steer * 0.48
-            car_body.engine_force = throttle * 1850.0
-            car_body.brake = 0.0 if absf(throttle) > 0.08 else 22.0
+            # Reduce steering at high speed to prevent twitchy arcade-like flips.
+            var speed_ratio := clampf(car_body.linear_velocity.length() / 42.0, 0.0, 1.0)
+            car_body.steering = steer * lerpf(0.48, 0.22, speed_ratio)
+            # Ease engine torque as the car approaches its designed top speed.
+            var forward_speed := absf(car_body.linear_velocity.dot(-car_body.global_basis.z))
+            var torque_factor := clampf(1.0 - forward_speed / 48.0, 0.18, 1.0)
+            car_body.engine_force = throttle * 2100.0 * torque_factor
+            # Firm service braking when the player releases throttle.
+            car_body.brake = 0.0 if absf(throttle) > 0.08 else 30.0
             vehicle_speed = car_body.linear_velocity.length()
             player.global_position = car_body.global_position + Vector3(0.0, 1.0, 0.0)
             pivot.global_position = player.global_position + Vector3(0, 1.5, 0)
@@ -2178,7 +2184,7 @@ func _physics_process(delta: float) -> void:
     # Acceleration, braking and air control give the CharacterBody3D a less
     # mechanical response while keeping movement deterministic on Android.
     var target_velocity := direction * speed
-    var acceleration := 32.0 if player.is_on_floor() else 8.5
+    var acceleration := 38.0 if player.is_on_floor() else 6.5
     if direction.length() > 0.05:
         player.velocity.x = move_toward(player.velocity.x, target_velocity.x, acceleration * delta)
         player.velocity.z = move_toward(player.velocity.z, target_velocity.z, acceleration * delta)
@@ -2207,7 +2213,7 @@ func _physics_process(delta: float) -> void:
         for limb in limbs:
             limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 5.5)
     if not player.is_on_floor():
-        player.velocity.y -= 19.0 * delta
+        player.velocity.y -= 24.0 * delta
     else:
         player.velocity.y = maxf(player.velocity.y, 0.0)
     player.move_and_slide()
@@ -2399,7 +2405,7 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
     # Split long routes into short terrain-following sections so roads do not
     # float above ridges or disappear beneath valleys.
     var horizontal_length := Vector2(finish.x - start.x, finish.z - start.z).length()
-    var steps := maxi(1, int(ceil(horizontal_length / 18.0)))
+    var steps := maxi(1, int(ceil(horizontal_length / 6.0)))
     var road_material := _make_surface_mat(color, 0.22, 0.98)
     var stripe_material := _make_mat(Color(0.88, 0.82, 0.57))
     for i in range(steps):
@@ -2436,7 +2442,8 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
         stripe_mesh.size = Vector3(0.30, 0.025, maxf(1.0, segment_length - 2.0))
         stripe.mesh = stripe_mesh
         stripe.material_override = stripe_material
-        stripe.position = mid + Vector3(0.0, 0.13, 0.0)
+        var road_up := road.global_basis.y.normalized()
+        stripe.position = mid + road_up * 0.13
         stripe.rotation = road.rotation
         add_child(stripe)
 
@@ -2449,7 +2456,7 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
                 sidewalk_mesh.size = Vector3(2.2, 0.32, segment_length)
                 sidewalk.mesh = sidewalk_mesh
                 sidewalk.material_override = _make_surface_mat(Color(0.43, 0.44, 0.41), 0.12, 0.96)
-                sidewalk.position = mid + road_right * side * (width * 0.5 + 1.1) + Vector3(0.0, 0.19, 0.0)
+                sidewalk.position = mid + road_right * side * (width * 0.5 + 1.1) + road_up * 0.19
                 sidewalk.rotation = road.rotation
                 add_child(sidewalk)
                 var walk_body := StaticBody3D.new()
