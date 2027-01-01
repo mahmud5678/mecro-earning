@@ -346,13 +346,14 @@ func _tributary_center_x(z: float) -> float:
     return -9800.0 + index * 110.0 + sin(index * 0.12) * 450.0
 
 
-func _ground_height(x: float, z: float) -> float:
-    # Broad rolling landforms plus medium-scale ridges; keep settlement zones walkable.
+func _terrain_base_height(x: float, z: float) -> float:
     var broad := sin(x * 0.0009) * 34.0 + cos(z * 0.0011) * 29.0 + sin((x + z) * 0.0004) * 39.0
     var rolling := sin(x * 0.0027 + z * 0.0008) * 15.0 + cos(z * 0.0031 - x * 0.0006) * 13.0
     var ridge := sin((x - z) * 0.0019) * 9.0
-    # Both waterways are carved into the same height function used by the
-    # terrain mesh, roads, props and character grounding.
+    return broad + rolling + ridge
+
+func _ground_height(x: float, z: float) -> float:
+    # Carve both waterways into the shared terrain surface.
     var river_distance := absf(x - _river_center_x(z))
     var river_t := clampf((river_distance - 220.0) / 300.0, 0.0, 1.0)
     var river_curve := river_t * river_t * (3.0 - 2.0 * river_t)
@@ -361,7 +362,14 @@ func _ground_height(x: float, z: float) -> float:
     var tributary_t := clampf((tributary_distance - 90.0) / 190.0, 0.0, 1.0)
     var tributary_curve := tributary_t * tributary_t * (3.0 - 2.0 * tributary_t)
     var tributary_channel := 19.0 * (1.0 - tributary_curve)
-    return broad + rolling + ridge - maxf(main_channel, tributary_channel)
+    return _terrain_base_height(x, z) - maxf(main_channel, tributary_channel)
+
+func _road_height(x: float, z: float) -> float:
+    # Raise the main highway smoothly over the river so its road surface meets
+    # the bridge deck instead of following the deeply carved river bed.
+    var river_distance := absf(x - _river_center_x(z))
+    var bridge_ramp := 1.0 - smoothstep(56.0, 310.0, river_distance)
+    return _ground_height(x, z) + 34.0 * bridge_ramp
 
 func _make_mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -2140,7 +2148,7 @@ func _physics_process(delta: float) -> void:
 
 func _add_world_details() -> void:
     # A raised bridge connects both banks where the main road crosses the river.
-    var bridge_y := _ground_height(0.0, 0.0) + 0.72
+    var bridge_y := _terrain_base_height(0.0, 0.0) - 0.46
     var deck := MeshInstance3D.new()
     var deck_mesh := BoxMesh.new()
     deck_mesh.size = Vector3(112.0, 1.25, 26.0)
@@ -2316,8 +2324,8 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
         var t1 := float(i + 1) / float(steps)
         var p0 := start.lerp(finish, t0)
         var p1 := start.lerp(finish, t1)
-        p0.y = _ground_height(p0.x, p0.z) + 0.16
-        p1.y = _ground_height(p1.x, p1.z) + 0.16
+        p0.y = _road_height(p0.x, p0.z) + 0.16
+        p1.y = _road_height(p1.x, p1.z) + 0.16
         var mid := (p0 + p1) * 0.5
         var delta := p1 - p0
         var flat_length := Vector2(delta.x, delta.z).length()
