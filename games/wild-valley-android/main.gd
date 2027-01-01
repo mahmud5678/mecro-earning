@@ -785,12 +785,15 @@ func _collect_tree_mesh_parts(node: Node, parent_transform: Transform3D, parts: 
 
 
 func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
-    # Three real CC0 GLB tree assets are converted into MultiMesh batches.
-    # This joins the imported meshes into the world while keeping draw-call cost low.
+    # Six distinct CC0 GLB tree species are mixed into batched forest instances.
+    # Each source model keeps its own silhouette and embedded PBR textures.
     var asset_paths := [
-        "res://assets/environment/tree1.glb",
-        "res://assets/environment/tree2.glb",
-        "res://assets/environment/tree3.glb"
+        "res://assets/trees/pine-tree.glb",
+        "res://assets/trees/oak-tree.glb",
+        "res://assets/trees/banyan-tree.glb",
+        "res://assets/trees/kapok-tree.glb",
+        "res://assets/trees/savanna-acacia-tree.glb",
+        "res://assets/trees/jungle-rainforest-tree.glb"
     ]
     var variant_parts: Array = []
     var variant_batches: Array = []
@@ -828,9 +831,17 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
-        if rng.randf() < 0.82:
-            x = rng.randf_range(-7200.0, 7200.0)
-            z = rng.randf_range(-7200.0, 7200.0)
+        # Most imported trees belong to the outer wilderness, not the city core.
+        # A smaller share is reserved for urban parks and roadside green spaces.
+        if rng.randf() < 0.18:
+            x = rng.randf_range(-14000.0, 14000.0)
+            z = rng.randf_range(-14000.0, 14000.0)
+        else:
+            var region_attempts := 0
+            while Vector2(x, z).length() < 15000.0 and region_attempts < 40:
+                x = rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+                z = rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+                region_attempts += 1
         var blocked := absf(x - _river_center_x(z)) < 48.0
         blocked = blocked or absf(x - _tributary_center_x(z)) < 34.0
         blocked = blocked or absf(z) < 28.0
@@ -843,7 +854,9 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
             continue
 
         var variant_index := rng.randi_range(0, variant_batches.size() - 1)
-        var tree_scale := rng.randf_range(2.8, 4.8)
+        var tree_scale := rng.randf_range(2.5, 5.2)
+        if rng.randf() < 0.08:
+            tree_scale *= 1.18
         var tree_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * tree_scale)
         var tree_transform := Transform3D(tree_basis, Vector3(x, _ground_height(x, z), z))
         var parts: Array = variant_parts[variant_index]
@@ -857,7 +870,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         variant_counts[variant_index] = counts
         placed += 1
         if placed % 100 == 0:
-            _set_loading_message("Joining CC0 3D tree assets... %d / 2400" % placed)
+            _set_loading_message("Mixing 6 CC0 tree species... %d / 2400" % placed)
             await get_tree().process_frame
 
     for variant_index in variant_batches.size():
@@ -876,7 +889,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
             if override_material is Material:
                 model_batch.material_override = override_material
             add_child(model_batch)
-    print("MECRO_ASSET: joined %d imported CC0 tree placements into MultiMesh batches" % placed)
+    print("MECRO_ASSET: joined %d placements across %d distinct imported CC0 tree species" % [placed, variant_batches.size()])
 
 
 func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
