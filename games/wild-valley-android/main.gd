@@ -1563,6 +1563,9 @@ func _build_player() -> void:
             player_asset = character_instance as Node3D
             player_asset.name = "ImportedAnimeRealisticCharacter"
             player_asset.position = Vector3.ZERO
+            # The imported GLB faces +Z, while Godot character movement faces -Z.
+            # Rotate only the visual child so the collision body and camera yaw stay correct.
+            player_asset.rotation.y = PI
             player_asset.scale = Vector3.ONE * 1.12
             player.add_child(player_asset)
             player_animation_player = _find_character_animation_player(player_asset)
