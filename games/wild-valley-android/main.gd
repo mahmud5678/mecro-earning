@@ -697,6 +697,7 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
     crowns.multimesh = crown_batch
     add_child(crowns)
     await _add_imported_environment_trees(rng)
+    await _add_imported_bush_assets(rng)
 
 
 func _collect_tree_mesh_parts(node: Node, parent_transform: Transform3D, parts: Array) -> void:
@@ -742,7 +743,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
             var batch := MultiMesh.new()
             batch.transform_format = MultiMesh.TRANSFORM_3D
             batch.mesh = part["mesh"] as Mesh
-            batch.instance_count = 1000
+            batch.instance_count = 1600
             batches.append(batch)
             counts.append(0)
         variant_parts.append(parts)
@@ -755,7 +756,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
 
     var placed := 0
     var attempts := 0
-    while placed < 1000 and attempts < 5000:
+    while placed < 1600 and attempts < 8000:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
@@ -788,7 +789,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         variant_counts[variant_index] = counts
         placed += 1
         if placed % 100 == 0:
-            _set_loading_message("Joining CC0 3D tree assets... %d / 1000" % placed)
+            _set_loading_message("Joining CC0 3D tree assets... %d / 1600" % placed)
             await get_tree().process_frame
 
     for variant_index in variant_batches.size():
@@ -808,6 +809,93 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
                 model_batch.material_override = override_material
             add_child(model_batch)
     print("MECRO_ASSET: joined %d imported CC0 tree placements into MultiMesh batches" % placed)
+
+
+func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
+    # Join the downloaded CC0 bush GLB as real textured undergrowth, not
+    # placeholder spheres. MultiMesh keeps 1,200 placements inexpensive.
+    var resource := load("res://assets/environment/bush.glb")
+    if not resource is PackedScene:
+        push_warning("MECRO_ASSET: bush.glb unavailable; keeping procedural shrubs")
+        return
+    var source := (resource as PackedScene).instantiate()
+    var parts: Array = []
+    _collect_tree_mesh_parts(source, Transform3D.IDENTITY, parts)
+    source.free()
+    if parts.is_empty():
+        push_warning("MECRO_ASSET: bush.glb has no mesh parts")
+        return
+    var batches: Array = []
+    var counts: Array = []
+    for part in parts:
+        var batch := MultiMesh.new()
+        batch.transform_format = MultiMesh.TRANSFORM_3D
+        batch.mesh = part["mesh"] as Mesh
+        batch.instance_count = 1200
+        batches.append(batch)
+        counts.append(0)
+
+    var placed := 0
+    var attempts := 0
+    while placed < 1200 and attempts < 7000:
+        attempts += 1
+        # Put undergrowth in forest belts and around the wooded outskirts,
+        # but leave roads, rivers, runway and settlement entrances clear.
+        var x := rng.randf_range(-7600.0, 7600.0)
+        var z := rng.randf_range(-7600.0, 7600.0)
+        if rng.randf() < 0.72:
+            var belt := rng.randi_range(0, 3)
+            if belt == 0:
+                x = rng.randf_range(-6500.0, -3600.0)
+                z = rng.randf_range(-5200.0, 5200.0)
+            elif belt == 1:
+                x = rng.randf_range(3600.0, 6500.0)
+                z = rng.randf_range(-5200.0, 5200.0)
+            elif belt == 2:
+                x = rng.randf_range(-3200.0, 3200.0)
+                z = rng.randf_range(3600.0, 6800.0)
+            else:
+                x = rng.randf_range(-3200.0, 3200.0)
+                z = rng.randf_range(-6800.0, -3600.0)
+        var blocked := absf(x - _river_center_x(z)) < 58.0
+        blocked = blocked or absf(x - _tributary_center_x(z)) < 42.0
+        blocked = blocked or absf(z) < 35.0
+        blocked = blocked or (absf(x - 520.0) < 360.0 and absf(z + 720.0) < 150.0)
+        blocked = blocked or Vector2(x + 850.0, z - 760.0).length() < 175.0
+        for center in [Vector2(-260, -210), Vector2(340, 260), Vector2(520, -440), Vector2(-570, 470), Vector2(760, 430), Vector2(-820, -500), Vector2(-1450, 1350), Vector2(1280, 980)]:
+            if Vector2(x, z).distance_to(center) < 190.0:
+                blocked = true
+                break
+        if blocked:
+            continue
+        var scale_factor := rng.randf_range(1.15, 2.8)
+        var root_transform := Transform3D(
+            Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale_factor),
+            Vector3(x, _ground_height(x, z), z)
+        )
+        for part_index in parts.size():
+            var part_transform: Transform3D = root_transform * parts[part_index]["local_transform"]
+            var batch := batches[part_index] as MultiMesh
+            batch.set_instance_transform(counts[part_index], part_transform)
+            counts[part_index] += 1
+        placed += 1
+        if placed % 150 == 0:
+            _set_loading_message("Joining real 3D bush assets... %d / 1200" % placed)
+            await get_tree().process_frame
+
+    for part_index in batches.size():
+        var batch := batches[part_index] as MultiMesh
+        batch.visible_instance_count = counts[part_index]
+        if counts[part_index] == 0:
+            continue
+        var instance := MultiMeshInstance3D.new()
+        instance.name = "ImportedCC0BushBatchPart%d" % (part_index + 1)
+        instance.multimesh = batch
+        var material = parts[part_index]["material_override"]
+        if material is Material:
+            instance.material_override = material
+        add_child(instance)
+    print("MECRO_ASSET: joined %d real CC0 bush placements into MultiMesh batches" % placed)
 
 
 func _add_tree(pos: Vector3, scale_factor: float, rng: RandomNumberGenerator) -> void:
