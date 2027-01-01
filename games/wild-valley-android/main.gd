@@ -485,8 +485,8 @@ void fragment() {
 
 
 func _create_terrain_mesh() -> ArrayMesh:
-    # 129 x 129 height-sampled grid: visible terrain and collision share the same heights.
-    const GRID := 512
+    # Chunked 257 x 257 terrain grid: yields during generation so Android can keep rendering boot progress.
+    const GRID := 256
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var uvs := PackedVector2Array()
@@ -519,6 +519,9 @@ func _create_terrain_mesh() -> ArrayMesh:
             var rock_mix := clampf((1.0 - normal.y) * 1.9, 0.0, 0.55)
             var terrain_color := grass.lerp(soil, soil_mix).lerp(rock, rock_mix)
             colors.append(terrain_color)
+        if z_index % 8 == 0:
+            _set_loading_message("Generating terrain... %d%%" % int(float(z_index) / float(GRID) * 55.0))
+            await get_tree().process_frame
     for z_index in GRID:
         for x_index in GRID:
             var a := z_index * (GRID + 1) + x_index
@@ -526,6 +529,9 @@ func _create_terrain_mesh() -> ArrayMesh:
             var c := a + GRID + 1
             var d := c + 1
             indices.append_array(PackedInt32Array([a, b, c, b, d, c]))
+        if z_index % 16 == 0:
+            _set_loading_message("Building terrain collision mesh... %d%%" % (55 + int(float(z_index) / float(GRID) * 45.0)))
+            await get_tree().process_frame
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -540,7 +546,9 @@ func _create_terrain_mesh() -> ArrayMesh:
 func _build_world() -> void:
     var ground := MeshInstance3D.new()
     ground.name = "HeightMappedTerrain"
-    ground.mesh = _create_terrain_mesh()
+    _set_loading_message("Generating terrain mesh...")
+    ground.mesh = await _create_terrain_mesh()
+    print("MECRO_BOOT: terrain mesh ready")
     # Use a native mobile-safe material for the main terrain.
     # The procedural detail shader can fail on some GLES3/Adreno driver combinations,
     # which leaves the entire island invisible while the sky and HUD still render.
