@@ -2562,8 +2562,8 @@ func _add_roads() -> void:
     ]
     for route in routes:
         for j in range(1, route.size()):
-            var city_avenue := route.size() == 3 and (absf(route[0].x) >= 9000.0 or absf(route[0].y) >= 9000.0)
-            var width := 22.0 if city_avenue else (14.0 if route == routes[0] else (12.0 if route.size() >= 3 and route[0].x > 2500.0 else 9.0))
+            var city_avenue: bool = route.size() == 3 and (absf(route[0].x) >= 9000.0 or absf(route[0].z) >= 9000.0)
+            var width: float = 22.0 if city_avenue else (14.0 if route == routes[0] else (12.0 if route.size() >= 3 and route[0].x > 2500.0 else 9.0))
             _add_road_segment(route[j - 1], route[j], width, asphalt)
 
 func _add_farm_fields() -> void:
