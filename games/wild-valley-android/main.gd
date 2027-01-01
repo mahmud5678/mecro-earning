@@ -287,6 +287,7 @@ var _loading_layer: CanvasLayer
 var _loading_label: Label
 
 func _ready() -> void:
+    # CI also boots the full scene headlessly to catch runtime startup errors before APK export.
     # Show a visible boot screen before creating any 3D resources.
     _show_loading_screen()
     _set_loading_message("Starting game...")
