@@ -2387,6 +2387,15 @@ func _add_airport() -> void:
     runway.material_override = _make_mat(Color(0.12, 0.13, 0.13))
     runway.position = Vector3(520, _ground_height(520, -720) + 0.25, -720)
     add_child(runway)
+    var runway_body := StaticBody3D.new()
+    runway_body.name = "AirportRunwayCollision"
+    var runway_collision := CollisionShape3D.new()
+    var runway_shape := BoxShape3D.new()
+    runway_shape.size = Vector3(2800.0, 1.0, 110.0)
+    runway_collision.shape = runway_shape
+    runway_body.add_child(runway_collision)
+    runway_body.position = runway.position
+    add_child(runway_body)
     for x_offset in [-1320.0, 1320.0]:
         var threshold := MeshInstance3D.new()
         var mark := BoxMesh.new()
@@ -2414,6 +2423,7 @@ func _add_airport() -> void:
         terminal_block.position = Vector3(520, runway.position.y + 15.0, -600)
         add_child(terminal_block)
     _add_airport_model("res://assets/airport/airport-control-tower.glb", "CC0AirportControlTower", Vector3(830, runway.position.y, -570), 30.0)
+    _add_airport_model("res://assets/airport/airport-jet-bridge.glb", "CC0AirportJetBridge", Vector3(690, runway.position.y, -600), 18.0)
     _add_airport_model("res://assets/airport/aircraft-hangar.glb", "CC0AircraftHangar", Vector3(1040, runway.position.y, -600), 48.0)
     _add_airport_model("res://assets/airport/airport-shuttle-bus.glb", "CC0AirportShuttleBus", Vector3(300, runway.position.y, -545), 2.4)
     _add_airport_model("res://assets/airport/airport-passenger-stairs-truck.glb", "CC0AirportStairsTruck", Vector3(350, runway.position.y, -540), 2.4)
@@ -2500,6 +2510,15 @@ func _add_harbor() -> void:
     dock.material_override = _make_mat(Color(0.30, 0.22, 0.14))
     dock.position = Vector3(-850, 0.7, 665)
     add_child(dock)
+    var dock_body := StaticBody3D.new()
+    dock_body.name = "HarborDockCollision"
+    var dock_collision := CollisionShape3D.new()
+    var dock_shape := BoxShape3D.new()
+    dock_shape.size = Vector3(105.0, 1.2, 13.0)
+    dock_collision.shape = dock_shape
+    dock_body.add_child(dock_collision)
+    dock_body.position = dock.position
+    add_child(dock_body)
     # Real CC0 boat GLB replaces the temporary box-boat blockout.
     var boat_resource := load("res://assets/vehicles/boat.glb")
     if boat_resource is PackedScene:
