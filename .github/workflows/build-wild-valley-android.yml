@@ -26,23 +26,17 @@ jobs:
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "https://mint.gg/free-3d-models/download/anime-man-character.glb" -o games/wild-valley-android/assets/characters/anime-man-character.glb
           test -s games/wild-valley-android/assets/characters/anime-man-character.glb
           test "$(dd if=games/wild-valley-android/assets/characters/anime-man-character.glb bs=1 count=4 2>/dev/null)" = "glTF"
-          # Optional free animated version of the same CC0 anime character (16 motion clips).
-          # Keep the static model as a safe fallback if the provider changes its response.
           if curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "https://mint.gg/api/moving-packs/free/anime-man-character" -o games/wild-valley-android/assets/characters/anime-man-character-animated.glb; then
             if [ "$(dd if=games/wild-valley-android/assets/characters/anime-man-character-animated.glb bs=1 count=4 2>/dev/null)" = "glTF" ]; then
               echo "Animated CC0 anime character downloaded."
             else
-              echo "Animated character endpoint did not return a GLB; using static fallback."
               rm -f games/wild-valley-android/assets/characters/anime-man-character-animated.glb
             fi
           else
-            echo "Animated character unavailable; using static fallback."
             rm -f games/wild-valley-android/assets/characters/anime-man-character-animated.glb
           fi
           mkdir -p games/wild-valley-android/assets/environment
           base="https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models"
-          # Six distinct CC0 tree species with embedded PBR textures.
-          # The same six source meshes are mixed and uniformly scaled in-game.
           mint_tree_base="https://mint.gg/free-3d-models/download"
           mkdir -p games/wild-valley-android/assets/trees
           for model in pine-tree oak-tree banyan-tree kapok-tree savanna-acacia-tree jungle-rainforest-tree; do
@@ -69,7 +63,6 @@ jobs:
           curl --fail --location --retry 3 "$vehicle_base/Quaternius%20-%20Ships/Boat.glb" -o games/wild-valley-android/assets/vehicles/boat.glb
           curl --fail --location --retry 3 "$vehicle_base/Kenny.nl%20-%20Cars/License.txt" -o games/wild-valley-android/assets/vehicles/LICENSE-kenney.txt
           curl --fail --location --retry 3 "$vehicle_base/Quaternius%20-%20Ships/License.txt" -o games/wild-valley-android/assets/vehicles/LICENSE-quaternius-ships.txt
-          # Realistic CC0 airport architecture, ground-service vehicles and airliner.
           mkdir -p games/wild-valley-android/assets/airport
           airport_base="https://mint.gg/free-3d-models/download"
           for model in airport-terminal-building airport-control-tower airport-jet-bridge airport-shuttle-bus airport-passenger-stairs-truck aircraft-hangar commercial-passenger-airliner; do
@@ -83,7 +76,6 @@ jobs:
           License: CC0 1.0 Universal; free for commercial use.
           Downloaded at build time as GLB assets with embedded textures.
           EOF
-          # Realistic CC0 luxury/sports vehicles (generic designs, not branded replicas).
           for model in supercar black-luxury-car silver-luxury-suv navy-blue-luxury-sedan red-sports-car; do
             curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$airport_base/$model.glb" -o "games/wild-valley-android/assets/vehicles/$model.glb"
             test -s "games/wild-valley-android/assets/vehicles/$model.glb"
@@ -93,7 +85,7 @@ jobs:
           Realistic generic vehicle models downloaded from Mint free 3D model library.
           Source: https://mint.gg/free-3d-models/style/realistic/cars
           License: CC0 1.0 Universal; free for commercial use.
-          These are generic, unbranded designs and are not official BMW, Mercedes-Benz, Lamborghini, Ferrari or Toyota models.
+          These are generic, unbranded designs.
           EOF
           for model in sedan.glb suv.glb boat.glb; do
             test -s "games/wild-valley-android/assets/vehicles/$model"
@@ -129,8 +121,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Parse the actual game entry script without making the editor recursively
-          # import the entire 600MB+ environment library during validation.
           godot --headless --path . --check-only --script res://main.gd 2>&1 | tee /tmp/godot-validation.log
           if grep -E "SCRIPT ERROR:|Failed to load script|Parse Error:" /tmp/godot-validation.log; then
             echo "Godot script validation failed; refusing to package a broken APK."
@@ -184,10 +174,10 @@ jobs:
           echo "===== WILD VALLEY BUILD SIZE ====="
           du -h build/mecro-wild-valley-debug.apk
           ls -lh build/mecro-wild-valley-debug.apk
-          echo "===== IMPORTED CC0 ASSET COUNTS ====="
+          echo "===== DOWNLOADED 3D ASSET COUNT ====="
           find assets -type f -name '*.glb' | wc -l
-          find assets/library/environment/vegetation -type f -name '*.glb' | wc -l
-          du -sh assets/library
+          echo "===== ASSET FOOTPRINT ====="
+          du -sh assets
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
