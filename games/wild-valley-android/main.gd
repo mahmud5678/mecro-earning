@@ -2148,7 +2148,7 @@ func _physics_process(delta: float) -> void:
 
 func _add_world_details() -> void:
     # A raised bridge connects both banks where the main road crosses the river.
-    var bridge_y := _terrain_base_height(0.0, 0.0) - 0.46
+    var bridge_y := _terrain_base_height(0.0, 0.0) - 0.36
     var deck := MeshInstance3D.new()
     var deck_mesh := BoxMesh.new()
     deck_mesh.size = Vector3(112.0, 1.25, 26.0)
