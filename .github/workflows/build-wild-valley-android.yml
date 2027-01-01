@@ -41,6 +41,21 @@ jobs:
           fi
           mkdir -p games/wild-valley-android/assets/environment
           base="https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models"
+          # Six distinct CC0 tree species with embedded PBR textures.
+          # The same six source meshes are mixed and uniformly scaled in-game.
+          mint_tree_base="https://mint.gg/free-3d-models/download"
+          mkdir -p games/wild-valley-android/assets/trees
+          for model in pine-tree oak-tree banyan-tree kapok-tree savanna-acacia-tree jungle-rainforest-tree; do
+            curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$mint_tree_base/$model.glb" -o "games/wild-valley-android/assets/trees/$model.glb"
+            test -s "games/wild-valley-android/assets/trees/$model.glb"
+            test "$(dd if="games/wild-valley-android/assets/trees/$model.glb" bs=1 count=4 2>/dev/null)" = "glTF"
+          done
+          cat > games/wild-valley-android/assets/trees/ASSET_SOURCE.txt <<'EOF'
+          Six distinct tree models: Pine, Oak, Banyan, Kapok, Acacia, Jungle Rainforest.
+          Source: https://mint.gg/free-3d-tree-models
+          License: CC0 1.0 Universal; free for commercial use, no attribution required.
+          GLB files include embedded textures. Downloaded at build time.
+          EOF
           for model in tree1.glb tree2.glb tree3.glb bush.glb b_small.glb b_medium.glb b_large.glb plane.glb; do
             curl --fail --location --retry 3 --connect-timeout 20 --max-time 120 "$base/$model" -o "games/wild-valley-android/assets/environment/$model"
             test -s "games/wild-valley-android/assets/environment/$model"
