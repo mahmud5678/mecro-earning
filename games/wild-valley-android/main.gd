@@ -1883,6 +1883,22 @@ func _create_npc(pos: Vector3, role: String) -> void:
     marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     marker.modulate = Color(1.0, 0.92, 0.55)
     npc.add_child(marker)
+
+    # Reuse the imported detailed human character for town NPCs as well.
+    # Hide the primitive blockout body only when the GLB loads successfully.
+    var npc_resource: Resource = load("res://assets/characters/anime-man-character-animated.glb")
+    if not npc_resource is PackedScene:
+        npc_resource = load("res://assets/characters/anime-man-character.glb")
+    if npc_resource is PackedScene:
+        var npc_instance := (npc_resource as PackedScene).instantiate()
+        if npc_instance is Node3D:
+            var npc_model := npc_instance as Node3D
+            npc_model.name = "ImportedTownHuman_" + role.replace(" ", "")
+            npc_model.scale = Vector3.ONE * 0.88
+            npc.add_child(npc_model)
+            shirt.visible = false
+            head.visible = false
+            print("MECRO_ASSET: imported human NPC active for ", role)
     npcs.append(npc)
 
 func _talk_to_nearest_npc() -> void:
