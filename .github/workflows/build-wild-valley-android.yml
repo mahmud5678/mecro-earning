@@ -125,6 +125,7 @@ jobs:
 
       - name: Validate Godot project scripts
         working-directory: games/wild-valley-android
+        shell: bash
         run: |
           set -euo pipefail
           godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-validation.log
