@@ -10,7 +10,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     container:
       image: barichello/godot-ci:4.4.1
     steps:
@@ -173,7 +173,7 @@ jobs:
             godot-import-${{ runner.os }}-
 
       - name: Build debug APK
-        timeout-minutes: 30
+        timeout-minutes: 65
         working-directory: games/wild-valley-android
         shell: bash
         run: |
@@ -185,7 +185,7 @@ jobs:
           test -d "$ANDROID_HOME/build-tools/34.0.0"
           echo "===== IMPORTING DOWNLOADED 3D ASSETS ====="
           set -o pipefail
-          timeout 22m godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-import.log
+          timeout 40m godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-import.log
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
