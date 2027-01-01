@@ -2,7 +2,7 @@ extends Node3D
 
 class WorldMapView extends Control:
     var player_position: Vector3 = Vector3.ZERO
-    const MAP_SIZE := 18000.0
+    const MAP_SIZE := 50000.0
     var map_zoom := 1.0
     var map_pan := Vector2.ZERO
     var waypoint := Vector3.ZERO
@@ -179,7 +179,7 @@ class WorldMapView extends Control:
         draw_line(harbor + Vector2(-42, -8), harbor + Vector2(40, -8), Color(0.56, 0.39, 0.22, 1.0), maxf(2.0, 10.0 * scale), true)
 
         # Settlement clusters and building footprints.
-        var settlements := [[Vector2(-260, -210), 280.0], [Vector2(340, 260), 340.0], [Vector2(760, 430), 230.0], [Vector2(-820, -500), 220.0], [Vector2(-570, 470), 200.0], [Vector2(-1450, 1350), 250.0], [Vector2(1280, 980), 280.0], [Vector2(4200, 3600), 1150.0], [Vector2(5600, 4300), 850.0], [Vector2(3000, 5200), 720.0]]
+        var settlements := [[Vector2(-10500, -10500), 1500.0], [Vector2(-3500, -10500), 1500.0], [Vector2(3500, -10500), 1500.0], [Vector2(10500, -10500), 1500.0], [Vector2(-10500, -3500), 1500.0], [Vector2(-3500, -3500), 1500.0], [Vector2(3500, -3500), 1500.0], [Vector2(10500, -3500), 1500.0], [Vector2(-10500, 3500), 1500.0], [Vector2(-3500, 3500), 1500.0], [Vector2(3500, 3500), 1500.0], [Vector2(10500, 3500), 1500.0], [Vector2(-10500, 10500), 1500.0], [Vector2(-3500, 10500), 1500.0], [Vector2(3500, 10500), 1500.0], [Vector2(10500, 10500), 1500.0]]
         for settlement in settlements:
             var sp := _map_point(settlement[0].x, settlement[0].y, center, scale)
             draw_circle(sp, settlement[1] * scale, Color(0.79, 0.69, 0.45, 0.17))
@@ -190,7 +190,7 @@ class WorldMapView extends Control:
                 draw_rect(Rect2(hp - footprint * 0.5, footprint), Color(0.88, 0.81, 0.64, 0.95))
                 draw_rect(Rect2(hp - footprint * 0.5 + Vector2(0.5, 0.5), footprint * 0.45), Color(0.36, 0.25, 0.17, 0.85))
 
-        var places := [[Vector2(-260, -210), "GREENFIELD", "VILLAGE"], [Vector2(340, 260), "RIVER TOWN", "MARKET"], [Vector2(520, -680), "AIRPORT", "RUNWAY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(760, 430), "EAST SETTLEMENT", "HOMES"], [Vector2(-820, -500), "HIGHLAND", "OUTPOST"], [Vector2(-1450, 1350), "PINE RIDGE", "FOREST VILLAGE"], [Vector2(1280, 980), "EASTERN FARMS", "FARMLAND"], [Vector2(4200, 3600), "WILD CITY", "METROPOLITAN"], [Vector2(5600, 4300), "EAST CITY", "DOWNTOWN"], [Vector2(3000, 5200), "AIRPORT CITY", "INDUSTRIAL"]]
+        var places := [[Vector2(0, 0), "WILD VALLEY CITY", "30 KM MEGACITY"], [Vector2(520, -680), "INTERNATIONAL AIRPORT", "RUNWAY + TERMINAL"], [Vector2(-7200, -6800), "CENTRAL HOSPITAL", "MEDICAL DISTRICT"], [Vector2(7200, -6800), "POLICE HQ", "CITY SAFETY"], [Vector2(-7200, 6800), "UNIVERSITY", "EDUCATION"], [Vector2(7200, 6800), "SHOPPING MALL", "RETAIL"], [Vector2(0, 10500), "CITY STADIUM", "SPORTS"], [Vector2(0, -10500), "FIRE AND RESCUE", "EMERGENCY"], [Vector2(-850, 760), "SOUTH HARBOR", "DOCK"], [Vector2(0, 19000), "WILD REGION", "MOUNTAINS + FOREST"]]
         for place in places:
             var p: Vector2 = place[0]
             var marker := _map_point(p.x, p.y, center, scale)
@@ -221,7 +221,7 @@ class WorldMapView extends Control:
             draw_string(font, target + Vector2(17, -10), "DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
         draw_rect(Rect2(Vector2(8, 8), size - Vector2(16, 16)), Color(0.72, 0.84, 0.75, 0.65), false, 1.5)
         var sy := size.y - 20.0
-        draw_string(font, Vector2(20, sy - 16), "REGIONAL VIEW • 18 KM  |  FULL WORLD: 50 KM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.89, 0.70, 1.0))
+        draw_string(font, Vector2(20, sy - 16), "FULL WORLD 50 KM  |  CITY 30 KM  |  WILD REGION 20 KM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.89, 0.70, 1.0))
         draw_line(Vector2(20, sy), Vector2(170, sy), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_line(Vector2(20, sy - 5), Vector2(20, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
         draw_line(Vector2(170, sy - 5), Vector2(170, sy + 5), Color(0.94, 0.89, 0.70, 1.0), 2.0)
@@ -662,19 +662,8 @@ func _build_world() -> void:
     await _add_mountains()
     _set_loading_message("Building villages, roads and airport...")
     await get_tree().process_frame
-    await _add_settlement(Vector3(-260, 0, -210), 28, 1.0, rng)
-    await _add_settlement(Vector3(340, 0, 260), 34, 0.85, rng)
-    await _add_settlement(Vector3(520, 0, -440), 18, 0.75, rng)
-    await _add_settlement(Vector3(-570, 0, 470), 16, 0.7, rng)
-    await _add_settlement(Vector3(760, 0, 430), 24, 0.82, rng)
-    await _add_settlement(Vector3(-820, 0, -500), 22, 0.78, rng)
-    # Two additional atlas settlements now exist in the 3D world as well.
-    await _add_settlement(Vector3(-1450, 0, 1350), 26, 0.88, rng)
-    await _add_settlement(Vector3(1280, 0, 980), 20, 0.82, rng)
-    # A true metropolitan district: wide blocks and larger multi-storey buildings.
-    await _add_settlement(Vector3(4200, 0, 3600), 150, 3.2, rng)
-    await _add_settlement(Vector3(5600, 0, 4300), 95, 2.7, rng)
-    await _add_settlement(Vector3(3000, 0, 5200), 75, 2.4, rng)
+    # Replace scattered villages with one connected 30 km metropolitan region.
+    await _add_megacity(rng)
     _add_roads()
     _add_farm_fields()
     _add_airport()
@@ -1177,7 +1166,7 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
 
     for i in count:
         var angle := float(i) * 2.399
-        var radius := (150.0 + float(i % 10) * 62.0) if scale_factor >= 2.0 else (18.0 + float(i % 6) * 13.0)
+        var radius := (520.0 + float(i % 10) * 88.0) if scale_factor >= 2.0 else (18.0 + float(i % 6) * 13.0)
         var x := center.x + cos(angle) * radius
         var z := center.z + sin(angle) * radius
 
@@ -2405,7 +2394,8 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
     # Split long routes into short terrain-following sections so roads do not
     # float above ridges or disappear beneath valleys.
     var horizontal_length := Vector2(finish.x - start.x, finish.z - start.z).length()
-    var steps := maxi(1, int(ceil(horizontal_length / 6.0)))
+    var segment_spacing := 60.0 if width >= 18.0 else 6.0
+    var steps := maxi(1, int(ceil(horizontal_length / segment_spacing)))
     var road_material := _make_surface_mat(color, 0.22, 0.98)
     var stripe_material := _make_mat(Color(0.88, 0.82, 0.57))
     for i in range(steps):
@@ -2470,6 +2460,63 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
                 walk_body.rotation = sidewalk.rotation
                 add_child(walk_body)
 
+func _add_megacity(rng: RandomNumberGenerator) -> void:
+    # A single connected metropolitan area: 4x4 urban districts spanning about
+    # 30 km, with shared arterial roads and no separate village settlements.
+    var district_axis := [-10500.0, -3500.0, 3500.0, 10500.0]
+    var district_index := 0
+    for z in district_axis:
+        for x in district_axis:
+            district_index += 1
+            var center := Vector3(x, _ground_height(x, z), z)
+            var building_count := 54 if district_index % 3 != 0 else 62
+            await _add_settlement(center, building_count, 2.45 + float(district_index % 4) * 0.18, rng)
+            _set_loading_message("Building connected megacity districts... %d / 16" % district_index)
+            await get_tree().process_frame
+
+    # Civic and public-service landmarks distributed through the same city.
+    _add_city_service_hub(Vector3(-7200.0, 0.0, -6800.0), "CENTRAL HOSPITAL", Color(0.76, 0.82, 0.83), Vector3(150, 48, 105))
+    _add_city_service_hub(Vector3(7200.0, 0.0, -6800.0), "POLICE HEADQUARTERS", Color(0.22, 0.34, 0.48), Vector3(125, 42, 95))
+    _add_city_service_hub(Vector3(-7200.0, 0.0, 6800.0), "UNIVERSITY CAMPUS", Color(0.66, 0.57, 0.38), Vector3(190, 38, 140))
+    _add_city_service_hub(Vector3(7200.0, 0.0, 6800.0), "SHOPPING MALL", Color(0.48, 0.56, 0.60), Vector3(210, 36, 155))
+    _add_city_service_hub(Vector3(0.0, 0.0, 10500.0), "CITY STADIUM", Color(0.20, 0.34, 0.22), Vector3(230, 34, 175))
+    _add_city_service_hub(Vector3(0.0, 0.0, -10500.0), "FIRE AND RESCUE", Color(0.62, 0.22, 0.16), Vector3(115, 32, 90))
+
+func _add_city_service_hub(pos: Vector3, label_text: String, paint: Color, dimensions: Vector3) -> void:
+    var root := Node3D.new()
+    root.name = label_text.replace(" ", "_")
+    root.position = Vector3(pos.x, _ground_height(pos.x, pos.z), pos.z)
+    add_child(root)
+    var building := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    building.mesh = mesh
+    building.material_override = _make_surface_mat(paint, 0.32, 0.82)
+    building.position.y = dimensions.y * 0.5
+    root.add_child(building)
+    var roof := MeshInstance3D.new()
+    var roof_mesh := BoxMesh.new()
+    roof_mesh.size = Vector3(dimensions.x * 0.96, 3.0, dimensions.z * 0.96)
+    roof.mesh = roof_mesh
+    roof.material_override = _make_mat(Color(0.16, 0.20, 0.22), 0.72)
+    roof.position.y = dimensions.y + 1.5
+    root.add_child(roof)
+    var sign := Label3D.new()
+    sign.text = label_text
+    sign.font_size = 52
+    sign.outline_size = 8
+    sign.position = Vector3(0.0, dimensions.y + 15.0, 0.0)
+    sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    root.add_child(sign)
+    var body := StaticBody3D.new()
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = dimensions
+    collision.shape = shape
+    collision.position.y = dimensions.y * 0.5
+    body.add_child(collision)
+    root.add_child(body)
+
 func _add_roads() -> void:
     var asphalt := Color(0.105, 0.12, 0.115)
     # Main cross-island highway and all branches match the atlas coordinates.
@@ -2482,6 +2529,14 @@ func _add_roads() -> void:
         [Vector3(-1450, 0, 1350), Vector3(-850, 0, 760), Vector3(-260, 0, -210)],
         [Vector3(760, 0, 430), Vector3(1280, 0, 980), Vector3(1720, 0, 1550)],
         [Vector3(-820, 0, -500), Vector3(-1450, 0, -850), Vector3(-1780, 0, -1500)],
+        # Six long, continuous avenues bind all 16 districts into one city.
+        [Vector3(-14000, 0, -9000), Vector3(0, 0, -9000), Vector3(14000, 0, -9000)],
+        [Vector3(-14000, 0, 0), Vector3(0, 0, 0), Vector3(14000, 0, 0)],
+        [Vector3(-14000, 0, 9000), Vector3(0, 0, 9000), Vector3(14000, 0, 9000)],
+        [Vector3(-9000, 0, -14000), Vector3(-9000, 0, 0), Vector3(-9000, 0, 14000)],
+        [Vector3(0, 0, -14000), Vector3(0, 0, 0), Vector3(0, 0, 14000)],
+        [Vector3(9000, 0, -14000), Vector3(9000, 0, 0), Vector3(9000, 0, 14000)],
+        # Older small-city grid entries are removed; this is one metropolitan road system.
         # Connected urban street grids for the three metro districts.
         [Vector3(3850, 0, 3600), Vector3(4550, 0, 3600), Vector3(5250, 0, 3600), Vector3(5950, 0, 3600)],
         [Vector3(3850, 0, 4050), Vector3(4550, 0, 4050), Vector3(5250, 0, 4050), Vector3(5950, 0, 4050)],
