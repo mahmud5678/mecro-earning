@@ -37,8 +37,8 @@ class WorldMapView extends Control:
                     var side := minf(size.x - 34.0, size.y - 34.0)
                     var scale := side / MAP_SIZE * map_zoom
                     var center := size * 0.5 + map_pan
-                    var world_x := (event.position.x - center.x) / scale
-                    var world_z := -(event.position.y - center.y) / scale
+                    var world_x: float = (event.position.x - center.x) / scale
+                    var world_z: float = -(event.position.y - center.y) / scale
                     waypoint = Vector3(world_x, 0.0, world_z)
                     has_waypoint = true
                     queue_redraw()
