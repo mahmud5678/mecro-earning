@@ -650,6 +650,11 @@ func _add_tree_forest(rng: RandomNumberGenerator) -> void:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         var z := rng.randf_range(-WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        # Concentrate most vegetation around the populated playable region;
+        # retain a smaller outer-world population so the 50 km map is not empty.
+        if rng.randf() < 0.78:
+            x = rng.randf_range(-6500.0, 6500.0)
+            z = rng.randf_range(-6500.0, 6500.0)
         var river_x := _river_center_x(z)
         var blocked := absf(x - river_x) < 42.0
         blocked = blocked or absf(x - _tributary_center_x(z)) < 28.0
@@ -754,6 +759,9 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        if rng.randf() < 0.82:
+            x = rng.randf_range(-7200.0, 7200.0)
+            z = rng.randf_range(-7200.0, 7200.0)
         var blocked := absf(x - _river_center_x(z)) < 48.0
         blocked = blocked or absf(x - _tributary_center_x(z)) < 34.0
         blocked = blocked or absf(z) < 28.0
@@ -887,7 +895,9 @@ func _add_river() -> void:
         main_line.append(Vector3(_river_center_x(z), 0.0, z))
     var main_water := MeshInstance3D.new()
     main_water.name = "ContinuousMainRiver"
-    main_water.mesh = _create_water_ribbon(main_line, 21.0, 0.32)
+    # Raise the water surface from the carved riverbed to the surrounding bank
+    # datum; otherwise the river looks like a thin blue trench.
+    main_water.mesh = _create_water_ribbon(main_line, 34.0, 34.32)
     main_water.material_override = water_mat
     add_child(main_water)
 
@@ -898,7 +908,7 @@ func _add_river() -> void:
         tributary_line.append(Vector3(_tributary_center_x(z), 0.0, z))
     var tributary_water := MeshInstance3D.new()
     tributary_water.name = "ContinuousTributary"
-    tributary_water.mesh = _create_water_ribbon(tributary_line, 9.0, 0.22)
+    tributary_water.mesh = _create_water_ribbon(tributary_line, 18.0, 19.22)
     tributary_water.material_override = water_mat
     add_child(tributary_water)
 
@@ -1969,28 +1979,31 @@ func _physics_process(delta: float) -> void:
     var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
     var right := Vector3(cos(yaw), 0.0, -sin(yaw))
     var direction := (right * input_vec.x + forward * input_vec.y).normalized()
-    var speed := 9.0 if running else 5.2
+    var speed := 11.5 if running else 6.2
     # Acceleration, braking and air control give the CharacterBody3D a less
     # mechanical response while keeping movement deterministic on Android.
     var target_velocity := direction * speed
-    var acceleration := 24.0 if player.is_on_floor() else 7.0
+    var acceleration := 32.0 if player.is_on_floor() else 8.5
     if direction.length() > 0.05:
         player.velocity.x = move_toward(player.velocity.x, target_velocity.x, acceleration * delta)
         player.velocity.z = move_toward(player.velocity.z, target_velocity.z, acceleration * delta)
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
-        # Alternate left/right legs and swing the opposite arm naturally.
-        gait_phase += delta * (11.5 if running else 7.2)
-        var gait_amount := 0.70 if running else 0.43
+        # Alternating hip/shoulder motion with body lean and vertical gait response.
+        gait_phase += delta * (13.0 if running else 8.2)
+        var gait_amount := 0.88 if running else 0.58
         for i in limbs.size():
             var phase_offset := 0.0 if i == 0 or i == 3 else PI
             limbs[i].rotation.x = sin(gait_phase + phase_offset) * gait_amount
+        player.rotation.z = lerpf(player.rotation.z, -input_vec.x * 0.10, delta * 5.0)
+        player.position.y = _ground_height(player.position.x, player.position.z) + 0.18 + absf(sin(gait_phase * 2.0)) * (0.045 if running else 0.025)
     else:
         var ground_friction := 28.0 if player.is_on_floor() else 2.2
         player.velocity.x = move_toward(player.velocity.x, 0.0, ground_friction * delta)
         player.velocity.z = move_toward(player.velocity.z, 0.0, ground_friction * delta)
         gait_phase = 0.0
+        player.rotation.z = lerpf(player.rotation.z, 0.0, delta * 5.0)
         for limb in limbs:
-            limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 4.5)
+            limb.rotation.x = move_toward(limb.rotation.x, 0.0, delta * 5.5)
     if not player.is_on_floor():
         player.velocity.y -= 19.0 * delta
     else:
@@ -2013,18 +2026,27 @@ func _add_world_details() -> void:
     var bridge_y := _ground_height(0.0, 0.0) + 0.72
     var deck := MeshInstance3D.new()
     var deck_mesh := BoxMesh.new()
-    deck_mesh.size = Vector3(76.0, 1.0, 17.0)
+    deck_mesh.size = Vector3(112.0, 1.25, 26.0)
     deck.mesh = deck_mesh
     deck.material_override = _make_surface_mat(Color(0.22, 0.24, 0.23), 0.38, 0.82)
     deck.position = Vector3(0.0, bridge_y, 0.0)
     add_child(deck)
+    var bridge_body := StaticBody3D.new()
+    bridge_body.name = "RiverBridgeCollision"
+    var bridge_collision := CollisionShape3D.new()
+    var bridge_shape := BoxShape3D.new()
+    bridge_shape.size = Vector3(112.0, 1.25, 26.0)
+    bridge_collision.shape = bridge_shape
+    bridge_body.add_child(bridge_collision)
+    bridge_body.position = deck.position
+    add_child(bridge_body)
     for side in [-1.0, 1.0]:
         var rail := MeshInstance3D.new()
         var rail_mesh := BoxMesh.new()
-        rail_mesh.size = Vector3(76.0, 1.15, 0.32)
+        rail_mesh.size = Vector3(112.0, 1.15, 0.32)
         rail.mesh = rail_mesh
         rail.material_override = _make_mat(Color(0.42, 0.45, 0.43), 0.62)
-        rail.position = Vector3(0.0, bridge_y + 1.05, side * 8.15)
+        rail.position = Vector3(0.0, bridge_y + 1.05, side * 12.6)
         add_child(rail)
         for x in range(-34, 35, 8):
             var post := MeshInstance3D.new()
@@ -2032,7 +2054,7 @@ func _add_world_details() -> void:
             post_mesh.size = Vector3(0.38, 1.35, 0.38)
             post.mesh = post_mesh
             post.material_override = _make_mat(Color(0.28, 0.30, 0.29), 0.72)
-            post.position = Vector3(float(x), bridge_y + 0.9, side * 8.15)
+            post.position = Vector3(float(x) * 1.45, bridge_y + 0.9, side * 12.6)
             add_child(post)
     for x in [-27.0, -9.0, 9.0, 27.0]:
         var pier := MeshInstance3D.new()
@@ -2191,6 +2213,16 @@ func _add_road_segment(start: Vector3, finish: Vector3, width: float, color: Col
         road.position = mid
         road.rotation = Vector3(-atan2(delta.y, maxf(flat_length, 0.001)), atan2(delta.x, delta.z), 0.0)
         add_child(road)
+        var road_body := StaticBody3D.new()
+        road_body.name = "RoadCollision"
+        var road_collision := CollisionShape3D.new()
+        var road_shape := BoxShape3D.new()
+        road_shape.size = Vector3(width, 0.34, segment_length)
+        road_collision.shape = road_shape
+        road_body.add_child(road_collision)
+        road_body.position = mid
+        road_body.rotation = road.rotation
+        add_child(road_body)
         var stripe := MeshInstance3D.new()
         var stripe_mesh := BoxMesh.new()
         stripe_mesh.size = Vector3(0.30, 0.025, maxf(1.0, segment_length - 2.0))
