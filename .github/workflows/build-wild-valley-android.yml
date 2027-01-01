@@ -111,8 +111,12 @@ jobs:
       - name: Validate Godot project scripts
         working-directory: games/wild-valley-android
         run: |
-          set -eux
-          godot --headless --path . --editor --quit
+          set -euo pipefail
+          godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-validation.log
+          if grep -E "SCRIPT ERROR:|Failed to load script|Parse Error:" /tmp/godot-validation.log; then
+            echo "Godot script validation failed; refusing to package a broken APK."
+            exit 1
+          fi
 
       - name: Install Godot export templates
         timeout-minutes: 6
