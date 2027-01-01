@@ -10,7 +10,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     container:
       image: barichello/godot-ci:4.4.1
     steps:
@@ -164,8 +164,16 @@ jobs:
           test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
           mkdir -p games/wild-valley-android/build
 
+      - name: Cache Godot imported assets
+        uses: actions/cache@v4
+        with:
+          path: games/wild-valley-android/.godot
+          key: godot-import-${{ runner.os }}-${{ hashFiles('games/wild-valley-android/assets/**/*') }}
+          restore-keys: |
+            godot-import-${{ runner.os }}-
+
       - name: Build debug APK
-        timeout-minutes: 25
+        timeout-minutes: 30
         working-directory: games/wild-valley-android
         run: |
           set -eux
@@ -174,7 +182,9 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -d "$ANDROID_HOME/platforms/android-34"
           test -d "$ANDROID_HOME/build-tools/34.0.0"
-          godot --headless --path . --editor --quit
+          echo "===== IMPORTING DOWNLOADED 3D ASSETS ====="
+          set -o pipefail
+          timeout 22m godot --headless --path . --editor --quit --verbose 2>&1 | tee /tmp/godot-import.log
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
