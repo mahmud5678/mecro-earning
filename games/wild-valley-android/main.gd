@@ -654,7 +654,6 @@ func _build_world() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = 87421
     await _add_tree_forest(rng)
-    await _add_asset_library_vegetation(rng)
     _set_loading_message("Forest canopy ready...")
     await get_tree().process_frame
 
@@ -784,48 +783,6 @@ func _collect_glb_assets(folder_path: String, output: Array) -> void:
             output.append(folder_path.path_join(entry))
         entry = directory.get_next()
     directory.list_dir_end()
-
-
-func _add_asset_library_vegetation(rng: RandomNumberGenerator) -> void:
-    # Bring varied CC0 bushes, grasses, rocks, ferns and additional tree silhouettes
-    # into the outer wilderness; keep placements sparse and separate from the road grid.
-    var asset_paths: Array = []
-    _collect_glb_assets("res://assets/library/environment/vegetation", asset_paths)
-    if asset_paths.is_empty():
-        push_warning("MECRO_ASSET: optional CC0 vegetation library not found")
-        return
-    var scenes: Array[PackedScene] = []
-    for asset_path in asset_paths:
-        var resource = load(asset_path)
-        if resource is PackedScene:
-            scenes.append(resource as PackedScene)
-    var placed := 0
-    for scene_index in range(scenes.size()):
-        var scene: PackedScene = scenes[scene_index]
-        for copy_index in 3:
-            var x := rng.randf_range(-22500.0, 22500.0)
-            var z := rng.randf_range(-22500.0, 22500.0)
-            var attempts := 0
-            while Vector2(x, z).length() < 14500.0 and attempts < 24:
-                x = rng.randf_range(-22500.0, 22500.0)
-                z = rng.randf_range(-22500.0, 22500.0)
-                attempts += 1
-            if absf(x - _river_center_x(z)) < 65.0 or absf(x - _tributary_center_x(z)) < 48.0:
-                continue
-            var instance := scene.instantiate()
-            if not instance is Node3D:
-                instance.queue_free()
-                continue
-            var prop := instance as Node3D
-            prop.position = Vector3(x, _ground_height(x, z), z)
-            prop.rotation.y = rng.randf_range(0.0, TAU)
-            prop.scale = Vector3.ONE * rng.randf_range(0.72, 1.65)
-            add_child(prop)
-            placed += 1
-        if scene_index % 8 == 0:
-            _set_loading_message("Adding CC0 nature assets... %d / %d" % [scene_index + 1, scenes.size()])
-            await get_tree().process_frame
-    print("MECRO_ASSET: CC0 vegetation library instances=", placed, " source_models=", scenes.size())
 
 
 func _collect_tree_mesh_parts(node: Node, parent_transform: Transform3D, parts: Array) -> void:
