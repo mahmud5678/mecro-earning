@@ -823,7 +823,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
             var batch := MultiMesh.new()
             batch.transform_format = MultiMesh.TRANSFORM_3D
             batch.mesh = part["mesh"] as Mesh
-            batch.instance_count = 1600
+            batch.instance_count = 2400
             batches.append(batch)
             counts.append(0)
         variant_parts.append(parts)
@@ -836,7 +836,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
 
     var placed := 0
     var attempts := 0
-    while placed < 1600 and attempts < 8000:
+    while placed < 2400 and attempts < 12000:
         attempts += 1
         var x := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
         var z := rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
@@ -869,7 +869,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
         variant_counts[variant_index] = counts
         placed += 1
         if placed % 100 == 0:
-            _set_loading_message("Joining CC0 3D tree assets... %d / 1600" % placed)
+            _set_loading_message("Joining CC0 3D tree assets... %d / 2400" % placed)
             await get_tree().process_frame
 
     for variant_index in variant_batches.size():
@@ -893,7 +893,7 @@ func _add_imported_environment_trees(rng: RandomNumberGenerator) -> void:
 
 func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
     # Join the downloaded CC0 bush GLB as real textured undergrowth, not
-    # placeholder spheres. MultiMesh keeps 1,200 placements inexpensive.
+    # placeholder spheres. MultiMesh keeps 2,000 placements in compact batches.
     var resource := load("res://assets/environment/bush.glb")
     if not resource is PackedScene:
         push_warning("MECRO_ASSET: bush.glb unavailable; keeping procedural shrubs")
@@ -911,13 +911,13 @@ func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
         var batch := MultiMesh.new()
         batch.transform_format = MultiMesh.TRANSFORM_3D
         batch.mesh = part["mesh"] as Mesh
-        batch.instance_count = 1200
+        batch.instance_count = 2000
         batches.append(batch)
         counts.append(0)
 
     var placed := 0
     var attempts := 0
-    while placed < 1200 and attempts < 7000:
+    while placed < 2000 and attempts < 11000:
         attempts += 1
         # Put undergrowth in forest belts and around the wooded outskirts,
         # but leave roads, rivers, runway and settlement entrances clear.
@@ -960,7 +960,7 @@ func _add_imported_bush_assets(rng: RandomNumberGenerator) -> void:
             counts[part_index] += 1
         placed += 1
         if placed % 150 == 0:
-            _set_loading_message("Joining real 3D bush assets... %d / 1200" % placed)
+            _set_loading_message("Joining real 3D bush assets... %d / 2000" % placed)
             await get_tree().process_frame
 
     for part_index in batches.size():
@@ -1181,9 +1181,9 @@ func _add_settlement(center: Vector3, count: int, scale_factor: float, rng: Rand
         var x := center.x + cos(angle) * radius
         var z := center.z + sin(angle) * radius
 
-        # Replace every second blockout house with a textured imported 3D building.
-        # Across all settlements this doubles the real imported building count.
-        if not imported_buildings.is_empty() and i % 2 == 0:
+        # Replace three out of every four blockout houses with textured imported CC0 3D buildings.
+        # Keep a small number of procedural homes for visual variety.
+        if not imported_buildings.is_empty() and i % 4 != 3:
             var building := imported_buildings[rng.randi_range(0, imported_buildings.size() - 1)].instantiate()
             if building is Node3D:
                 var building_node := building as Node3D
