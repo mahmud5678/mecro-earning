@@ -99,6 +99,21 @@ jobs:
             test -s "games/wild-valley-android/assets/vehicles/$model"
             test "$(dd if="games/wild-valley-android/assets/vehicles/$model" bs=1 count=4 2>/dev/null)" = "glTF"
           done
+          # Additional complete CC0 world asset library: real building kits, road props,
+          # 68 vegetation models, 2K sky HDRIs and 40 PBR ground/road texture maps.
+          # Military/sprite content is deliberately excluded.
+          git clone --depth 1 https://github.com/petroulacl/fps-buildings-env-kit.git /tmp/wild-valley-cc0-library
+          mkdir -p games/wild-valley-android/assets/library
+          for pack in buildings props environment; do
+            test -d "/tmp/wild-valley-cc0-library/$pack"
+            cp -a "/tmp/wild-valley-cc0-library/$pack" "games/wild-valley-android/assets/library/"
+          done
+          cp /tmp/wild-valley-cc0-library/README.md games/wild-valley-android/assets/library/ASSET_LIBRARY_README.md
+          echo "CC0 library payload:" 
+          du -sh games/wild-valley-android/assets/library
+          find games/wild-valley-android/assets/library -type f | wc -l
+          find games/wild-valley-android/assets/library/environment/vegetation -type f -name '*.glb' | wc -l
+          find games/wild-valley-android/assets/library/buildings -type f -name '*.glb' | wc -l
           cat > games/wild-valley-android/assets/characters/ASSET_SOURCE.txt <<'EOF'
           Anime Man Character 3D model
           Source: https://mint.gg/free-3d-models/anime-man-character
